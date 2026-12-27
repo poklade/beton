@@ -1,0 +1,101 @@
+﻿csoport;kod;ar;egyseg;megjegyzes
+alap;C8/10;31160;Ft/m3;nettó, Dmax 24, F2
+alap;C12/15;33820;Ft/m3;
+alap;C16/20;34200;Ft/m3;
+alap;C20/25;37050;Ft/m3;
+alap;C25/30;39995;Ft/m3;
+alap;C30/37;40755;Ft/m3;
+alap;C35/45;42085;Ft/m3;
+alap;C40/50;45315;Ft/m3;
+alap;C45/55;49210;Ft/m3;
+alap;C50/60;51395;Ft/m3;
+ut;CKt-2;24700;Ft/m3;
+ut;CKt-4;24985;Ft/m3;
+ut;CP 3,5/2,4;49020;Ft/m3;
+ut;CP 4/2,7;54055;Ft/m3;
+konzisztencia;F1;-600;Ft/m3;
+konzisztencia;F2;0;Ft/m3;
+konzisztencia;F3;1200;Ft/m3;
+konzisztencia;F4;2400;Ft/m3;
+konzisztencia;F5;3600;Ft/m3;
+dmax;4;3000;Ft/m3;
+dmax;8;2000;Ft/m3;
+dmax;16;600;Ft/m3;
+dmax;24;0;Ft/m3;
+dmax;32;-600;Ft/m3;
+kornyezet;X0;0;Ft/m3;
+kornyezet;XN(H);300;Ft/m3;
+kornyezet;X0b(H);600;Ft/m3;
+kornyezet;X0v(H);900;Ft/m3;
+kornyezet;XA1;600;Ft/m3;
+kornyezet;XA2;1000;Ft/m3;
+kornyezet;XA3;8000;Ft/m3;
+kornyezet;XA4(H);5000;Ft/m3;
+kornyezet;XA5(H);11000;Ft/m3;
+kornyezet;XA6(H);15000;Ft/m3;
+kornyezet;XC1;300;Ft/m3;
+kornyezet;XC2;600;Ft/m3;
+kornyezet;XC3;900;Ft/m3;
+kornyezet;XC4;1200;Ft/m3;
+kornyezet;XD1;600;Ft/m3;
+kornyezet;XD2;1200;Ft/m3;
+kornyezet;XD3;1800;Ft/m3;
+kornyezet;XF1;500;Ft/m3;
+kornyezet;XF2;2200;Ft/m3;
+kornyezet;XF2(H);2200;Ft/m3;
+kornyezet;XF3;2400;Ft/m3;
+kornyezet;XF3(H);2400;Ft/m3;
+kornyezet;XF4;2600;Ft/m3;
+kornyezet;XF4(H);2600;Ft/m3;
+kornyezet;XK1(H);2000;Ft/m3;
+kornyezet;XK2(H);3000;Ft/m3;
+kornyezet;XK3(H);5000;Ft/m3;
+kornyezet;XK4(H);8000;Ft/m3;
+kornyezet;XV1(H);500;Ft/m3;
+kornyezet;XV2(H);1000;Ft/m3;
+kornyezet;XV3(H);1800;Ft/m3;
+specialis;Cölöp;3500;Ft/m3;
+specialis;Estrich;10000;Ft/m3;
+specialis;Easy crete;10000;Ft/m3;
+specialis;Hézagmentes padló;3000;Ft/m3;
+specialis;Látszó;45000;Ft/m3;
+specialis;Öntömörödő;14000;Ft/m3;
+specialis;Padló;5000;Ft/m3;
+specialis;Rés;3000;Ft/m3;
+specialis;Torkret;12000;Ft/m3;
+specialis;Zsugorodás kompenzált;3500;Ft/m3;
+szallitas;5;6000;Ft/m3;mixer, 5 km-ig
+szallitas;10;6500;Ft/m3;mixer, 10 km-ig
+szallitas;15;7200;Ft/m3;mixer, 15 km-ig
+szallitas_billencs;5;5500;Ft/m3;billenős autó, 5 km-ig
+szallitas_billencs;10;6000;Ft/m3;billenős autó, 10 km-ig
+szallitas_billencs;15;6500;Ft/m3;billenős autó, 15 km-ig
+szivattyu;29;25500;Ft/óra;29 m gémkinyúlás
+szivattyu;32;32500;Ft/óra;32 m gémkinyúlás
+szivattyu;36;34000;Ft/óra;36 m gémkinyúlás
+szivattyu;44;48000;Ft/óra;40-44 m gémkinyúlás
+szivattyu_hatotav;29;24;m;vízszintes hatótáv az autó közepétől, FELTEVÉS
+szivattyu_hatotav;32;27;m;vízszintes hatótáv az autó közepétől, FELTEVÉS
+szivattyu_hatotav;36;31;m;vízszintes hatótáv az autó közepétől, 36 m-es gépek adatlapja alapján
+szivattyu_hatotav;44;35;m;vízszintes hatótáv az autó közepétől, FELTEVÉS, 40 m-es gémmel
+egyeb;szallitas_tovabbi_5km;900;Ft/m3;15 km felett, minden megkezdett 5 km
+egyeb;szallitas_tovabbi_5km_billencs;700;Ft/m3;billenős autó, 15 km felett
+egyeb;min_fuvar_m3;7;m3;mixer törtfuvar: ennél kevesebbre is ennyi fuvardíj jár
+egyeb;min_fuvar_billencs_m3;6;m3;billenős törtfuvar
+egyeb;billencs_m3;10;m3;FELTEVÉS: egy billenős autó rakománya
+egyeb;cp_szivattyu_potlek;3500;Ft/m3;CP beton szivattyúzása
+egyeb;mixer_m3;7;m3;egy mixer forduló; ha a mennyiség nem osztható ezzel, törtfuvar jár
+egyeb;szivattyu_m3_ora;25;m3/óra;FELTEVÉS: szivattyú teljesítménye, nincs az árlistában
+egyeb;szivattyu_kiallas_helyi;2;óra;20 km-en belül
+egyeb;szivattyu_kiallas_videki;4;óra;20 km-en belül
+egyeb;szivattyu_kiallas_20km_felett;2;óra;ennyivel több
+egyeb;csoberlet;3500;Ft/fm;telepítés nélkül
+egyeb;csoberlet_max;100;fm;felette egyedi megállapodás
+egyeb;szivattyu_min_ora;4;óra;ki- és beálláson felül
+egyeb;teli_felar;3500;Ft/m3;nov. 15 – márc. 15.
+egyeb;hetvegi_felar;3500;Ft/m3;szo. 14:00 – hé. 7:00
+egyeb;hetvegi_nyitas;60000;Ft/alkalom;60 m3 alatt
+egyeb;hetvegi_nyitas_m3;60;m3;
+egyeb;kornyezetterhelesi_dij;300;Ft/m3;
+egyeb;kornyezeti_felar_osszeadva;1;0 vagy 1;1: minden osztály felára összeadódik, 0: csak a legnagyobb
+egyeb;afa;27;%;
