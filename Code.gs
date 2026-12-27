@@ -2,27 +2,56 @@
  * Betonválasztó – árlista a Google Drive-ból, távolságmérés, ajánlat PDF-ben,
  * megrendelések külön táblázatba.
  *
- * Beállítás:
- * 1. Készíts két üres Google Táblázatot: "Ajánlatkérések" és "Megrendelések".
- *    Egyiket se oszd meg vevőkkel, és ne tedd az árlista mappájába.
- * 2. script.google.com > Új projekt, ide másold be ezt a teljes fájlt.
- * 3. Töltsd ki az alábbi négy értéket. Az azonosító a cím /d/ utáni része.
- * 4. Futtasd fent a "proba" függvényt (engedélyt kér), majd a "probaRendeles"
- *    függvényt. Az első ajánlatot küld az ERTESITES_EMAIL címre, a második
- *    három sort ír a Megrendelések táblázatba.
- * 5. Telepítés > Új telepítés > Webalkalmazás.
+ * Beállítás (kb. 10 perc, egyszer kell):
+ * 1. script.google.com > Új projekt. Töröld, ami benne van, és másold be ezt a teljes fájlt.
+ * 2. Ha a megrendelések nem a saját címedre menjenek, írd be a másik címet
+ *    az ERTESITES_EMAIL sorba. Más kitöltendő nincs.
+ * 3. Fent válaszd ki a "telepites" függvényt, és nyomd meg a Futtatás gombot. Engedélyt kér.
+ *    Létrehozza a Drive-ban a "Betonválasztó" mappát az árlistával, és külön a két
+ *    táblázatot (Megrendelések, Ajánlatkérések), majd küld egy próbalevelet.
+ * 4. Telepítés > Új telepítés > Webalkalmazás.
  *    Futtatás: a saját nevemben. Hozzáférés: bárki.
- * 6. A kapott, /exec végű címet írd az index.html API_URL sorába.
+ * 5. A kapott, /exec végű cím kerül az index.html API_URL sorába.
  *
  * Ha később módosítod ezt a kódot: Telepítés > Telepítések kezelése > új verzió.
  * Az árlista minden sora kikerül a honlapra, önköltség és partnerár ne legyen benne.
+ * A két táblázatot ne oszd meg vevőkkel, mert mások adatai vannak bennük.
  */
-const MAPPA_ID = '';         // a Drive mappa címének utolsó része
-const AJANLAT_TABLA_ID = ''; // külön Google Táblázat az ajánlatkéréseknek (NE az árlista mappájában)
-const RENDELES_TABLA_ID = ''; // külön Google Táblázat a megrendeléseknek
-const ERTESITES_EMAIL = '';  // az üzem címe: másolatot kap, és ide érkezik a vevő válasza
+const ERTESITES_EMAIL = '' || beallitas('EMAIL'); // üresen: annak a címe, aki a telepites függvényt futtatta
+// Ezeket a "telepites" tölti ki, és a projekt saját tárolójába kerülnek, nem ebbe a fájlba.
+const MAPPA_ID = '' || beallitas('MAPPA');
+const AJANLAT_TABLA_ID = '' || beallitas('AJANLAT');
+const RENDELES_TABLA_ID = '' || beallitas('RENDELES');
 const UZEM_CIM = '6000 Kecskemét, Mindszenti krt. 71., Magyarország'; // innen mér a térkép
 const NAPI_LEVELEK = 40;     // ennyi ajánlatnál több nem megy ki egy nap
+
+function beallitas(k) { return PropertiesService.getScriptProperties().getProperty(k) || ''; }
+
+// Egyszer kell lefuttatni. Újrafuttatva a meglévő mappát és táblázatokat nem bántja.
+function telepites() {
+  const p = PropertiesService.getScriptProperties();
+  if (!beallitas('MAPPA')) {
+    const mappa = DriveApp.createFolder('Betonválasztó');
+    const t = SpreadsheetApp.create('arlista');
+    const sorok = csvOlvas(ARLISTA_CSV).map(s => [s[0], s[1], num(s[2]), s[3] || '', s[4] || '']);
+    const lap = t.getSheets()[0];
+    lap.getRange(1, 1, sorok.length + 1, 2).setNumberFormat('@');
+    lap.getRange(1, 1, sorok.length + 1, 5).setValues([['csoport', 'kod', 'ar', 'egyseg', 'megjegyzes']].concat(sorok));
+    DriveApp.getFileById(t.getId()).moveTo(mappa);
+    p.setProperty('MAPPA', mappa.getId());
+  }
+  // A táblázatokban vevői adat lesz, ezért nem az árlista mappájába kerülnek.
+  if (!beallitas('AJANLAT')) p.setProperty('AJANLAT', SpreadsheetApp.create('Betonválasztó – Ajánlatkérések').getId());
+  if (!beallitas('RENDELES')) p.setProperty('RENDELES', SpreadsheetApp.create('Betonválasztó – Megrendelések').getId());
+  if (!beallitas('EMAIL')) p.setProperty('EMAIL', Session.getEffectiveUser().getEmail());
+  const cim = ERTESITES_EMAIL || beallitas('EMAIL');
+  const m = tavolsag({ irsz: '6000', telep: 'Kecskemét', utca: 'Kossuth tér 1.' });
+  const terkep = m.km >= 0 ? 'A térkép működik: a Kossuth tér 1. ' + fmt(m.km, 1) + ' km az üzemtől.' : 'A térkép hibát jelzett: ' + m.hiba;
+  MailApp.sendEmail(cim, 'Betonválasztó: a beállítás sikerült', 'Ide érkeznek majd a megrendelések és az ajánlatkérések.\n\n' + terkep +
+    '\n\nÁrlista: https://drive.google.com/drive/folders/' + beallitas('MAPPA') + '\nMegrendelések: https://docs.google.com/spreadsheets/d/' + beallitas('RENDELES') + '\nAjánlatkérések: https://docs.google.com/spreadsheets/d/' + beallitas('AJANLAT') +
+    '\n\nKövetkező lépés: Telepítés > Új telepítés > Webalkalmazás, hozzáférés: bárki.');
+  Logger.log('Kész. Levél ment ide: ' + cim + '. ' + terkep);
+}
 
 function doGet() {
   try {
@@ -238,7 +267,7 @@ function probaAdatok(tetelek) {
 }
 
 function probaKuldes(tetelek, rendeles) {
-  if (!ERTESITES_EMAIL) throw new Error('Töltsd ki az ERTESITES_EMAIL sort.');
+  if (!ERTESITES_EMAIL) throw new Error('Előbb futtasd a telepites függvényt.');
   const s = probaAdatok(tetelek);
   Logger.log(kuldes({ nev: 'Próba', email: ERTESITES_EMAIL, tel: '06 00 000 0000', cim: cimSzoveg(s.cim), megjegyzes: 'Próba, törölhető' }, s, szamol(s), rendeles));
 }
@@ -257,6 +286,109 @@ function tablaba(x) { return /^[=+\-@\t\r]/.test(x) ? "'" + x : x; }
 function valasz(json) {
   return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
 }
+
+// Kiinduló árlista, csak a telepites függvény használja. Utána a Drive-ban lévő táblázat számít.
+const ARLISTA_CSV = `csoport;kod;ar;egyseg;megjegyzes
+alap;C8/10;31160;Ft/m3;nettó, Dmax 24, F2
+alap;C12/15;33820;Ft/m3;
+alap;C16/20;34200;Ft/m3;
+alap;C20/25;37050;Ft/m3;
+alap;C25/30;39995;Ft/m3;
+alap;C30/37;40755;Ft/m3;
+alap;C35/45;42085;Ft/m3;
+alap;C40/50;45315;Ft/m3;
+alap;C45/55;49210;Ft/m3;
+alap;C50/60;51395;Ft/m3;
+ut;CKt-2;24700;Ft/m3;
+ut;CKt-4;24985;Ft/m3;
+ut;CP 3,5/2,4;49020;Ft/m3;
+ut;CP 4/2,7;54055;Ft/m3;
+konzisztencia;F1;-600;Ft/m3;
+konzisztencia;F2;0;Ft/m3;
+konzisztencia;F3;1200;Ft/m3;
+konzisztencia;F4;2400;Ft/m3;
+konzisztencia;F5;3600;Ft/m3;
+dmax;4;3000;Ft/m3;
+dmax;8;2000;Ft/m3;
+dmax;16;600;Ft/m3;
+dmax;24;0;Ft/m3;
+dmax;32;-600;Ft/m3;
+kornyezet;X0;0;Ft/m3;
+kornyezet;XN(H);300;Ft/m3;
+kornyezet;X0b(H);600;Ft/m3;
+kornyezet;X0v(H);900;Ft/m3;
+kornyezet;XA1;600;Ft/m3;
+kornyezet;XA2;1000;Ft/m3;
+kornyezet;XA3;8000;Ft/m3;
+kornyezet;XA4(H);5000;Ft/m3;
+kornyezet;XA5(H);11000;Ft/m3;
+kornyezet;XA6(H);15000;Ft/m3;
+kornyezet;XC1;300;Ft/m3;
+kornyezet;XC2;600;Ft/m3;
+kornyezet;XC3;900;Ft/m3;
+kornyezet;XC4;1200;Ft/m3;
+kornyezet;XD1;600;Ft/m3;
+kornyezet;XD2;1200;Ft/m3;
+kornyezet;XD3;1800;Ft/m3;
+kornyezet;XF1;500;Ft/m3;
+kornyezet;XF2;2200;Ft/m3;
+kornyezet;XF2(H);2200;Ft/m3;
+kornyezet;XF3;2400;Ft/m3;
+kornyezet;XF3(H);2400;Ft/m3;
+kornyezet;XF4;2600;Ft/m3;
+kornyezet;XF4(H);2600;Ft/m3;
+kornyezet;XK1(H);2000;Ft/m3;
+kornyezet;XK2(H);3000;Ft/m3;
+kornyezet;XK3(H);5000;Ft/m3;
+kornyezet;XK4(H);8000;Ft/m3;
+kornyezet;XV1(H);500;Ft/m3;
+kornyezet;XV2(H);1000;Ft/m3;
+kornyezet;XV3(H);1800;Ft/m3;
+specialis;Cölöp;3500;Ft/m3;
+specialis;Estrich;10000;Ft/m3;
+specialis;Easy crete;10000;Ft/m3;
+specialis;Hézagmentes padló;3000;Ft/m3;
+specialis;Látszó;45000;Ft/m3;
+specialis;Öntömörödő;14000;Ft/m3;
+specialis;Padló;5000;Ft/m3;
+specialis;Rés;3000;Ft/m3;
+specialis;Torkret;12000;Ft/m3;
+specialis;Zsugorodás kompenzált;3500;Ft/m3;
+szallitas;5;6000;Ft/m3;mixer, 5 km-ig
+szallitas;10;6500;Ft/m3;mixer, 10 km-ig
+szallitas;15;7200;Ft/m3;mixer, 15 km-ig
+szallitas_billencs;5;5500;Ft/m3;billenős autó, 5 km-ig
+szallitas_billencs;10;6000;Ft/m3;billenős autó, 10 km-ig
+szallitas_billencs;15;6500;Ft/m3;billenős autó, 15 km-ig
+szivattyu;29;25500;Ft/óra;29 m gémkinyúlás
+szivattyu;32;32500;Ft/óra;32 m gémkinyúlás
+szivattyu;36;34000;Ft/óra;36 m gémkinyúlás
+szivattyu;44;48000;Ft/óra;40-44 m gémkinyúlás
+szivattyu_hatotav;29;24;m;vízszintes hatótáv az autó közepétől, FELTEVÉS
+szivattyu_hatotav;32;27;m;vízszintes hatótáv az autó közepétől, FELTEVÉS
+szivattyu_hatotav;36;31;m;vízszintes hatótáv az autó közepétől, 36 m-es gépek adatlapja alapján
+szivattyu_hatotav;44;35;m;vízszintes hatótáv az autó közepétől, FELTEVÉS, 40 m-es gémmel
+egyeb;szallitas_tovabbi_5km;900;Ft/m3;15 km felett, minden megkezdett 5 km
+egyeb;szallitas_tovabbi_5km_billencs;700;Ft/m3;billenős autó, 15 km felett
+egyeb;min_fuvar_m3;7;m3;mixer törtfuvar: ennél kevesebbre is ennyi fuvardíj jár
+egyeb;min_fuvar_billencs_m3;6;m3;billenős törtfuvar
+egyeb;billencs_m3;10;m3;FELTEVÉS: egy billenős autó rakománya
+egyeb;cp_szivattyu_potlek;3500;Ft/m3;CP beton szivattyúzása
+egyeb;mixer_m3;7;m3;egy mixer forduló; ha a mennyiség nem osztható ezzel, törtfuvar jár
+egyeb;szivattyu_m3_ora;25;m3/óra;FELTEVÉS: szivattyú teljesítménye, nincs az árlistában
+egyeb;szivattyu_kiallas_helyi;2;óra;20 km-en belül
+egyeb;szivattyu_kiallas_videki;4;óra;20 km-en belül
+egyeb;szivattyu_kiallas_20km_felett;2;óra;ennyivel több
+egyeb;csoberlet;3500;Ft/fm;telepítés nélkül
+egyeb;csoberlet_max;100;fm;felette egyedi megállapodás
+egyeb;szivattyu_min_ora;4;óra;ki- és beálláson felül
+egyeb;teli_felar;3500;Ft/m3;nov. 15 – márc. 15.
+egyeb;hetvegi_felar;3500;Ft/m3;szo. 14:00 – hé. 7:00
+egyeb;hetvegi_nyitas;60000;Ft/alkalom;60 m3 alatt
+egyeb;hetvegi_nyitas_m3;60;m3;
+egyeb;kornyezetterhelesi_dij;300;Ft/m3;
+egyeb;kornyezeti_felar_osszeadva;1;0 vagy 1;1: minden osztály felára összeadódik, 0: csak a legnagyobb
+egyeb;afa;27;%;`;
 
 // A roxit logó a PDF fejlécéhez (PNG, base64)
 const LOGO = 'iVBORw0KGgoAAAANSUhEUgAAA4QAAAD3CAMAAAByzmr7AAAAYFBMVEX////8/Pz49fXx7u7p6eno4uLd3d342tnY2NjU0dH1x8bGxsa/v7/yurm5ubnErKyjo6PrlZPpiIaTk5N/f3+2b23bPjpMTEwzMzPXJiImJiYaGhoVFRUNDQ0DAwMAAABX+gfyAAAQlElEQVR42u3dCZqjOBIFYAFO4/3DQAJeMPe/5Tirq2e6p6srkRQKRUjvHaCKtPmNtgiMQZAQ2S7Wacj+86f1/73HN4YAIRAiCBAiCBACIYIAIYIAIRAiCBAiCBACIYIAIYIAIRAiCBAiCBACIYIAIYIAIRAiCBAiCBACIYIAIYIAIRAiCBAiCBACIYIAIYIAIRAiCBAiCBACIYIAIYIAIRAiCBAiCBACIYIAIYKIzWayzgUIESSVACGCACGCACEQIggQIggQAiGCACGCACEQIggQIggQAiGCACGCACEQIggQIggQAiGCACGCACEQIggQIggQAiGCACGCAGFaCMvqY7s/ntxSff/v14dgqSvfP/5EkGjf3AfF1W//5a6w/5c2/3ad1jfXbN9k6hQvfl/i9tKP99fik+P3/8v1FjTDMLTXc126fQT94p8+lsEHwcXfq/Dd1qYl6bg//i79NBNcQHyE/8PYHsqcFG7uBJf+2BggjIGwegN8EV2AHIR/SLxaQxwJPoUugsGK4tZ+bA0Q8iOsuvFFeAHCEH6lPVh9IAWFwobdYElxZz93Bgi5EW5oBcpE+H4etjWzwhe3QpKfjnlvgJAZ4WWkvwCRCH+MSwveh8qFFyGJwaMBQlaERRPko5CK8IthyalwPmoz+LoYIOREWHb3MBcgF+HX7HDtNmJ1Dzu2o04f3CAQkiNsHqEuQDTCN8OVk8PNI+gqh0CD360lASEtwn3AD0E4wjfDdYPSLYHCxwePwW5h2FUBQkqEFfWCqC6Et2HdjsXu6f9h3DccBpuF43wBENIhLLo56AXIR7h2arifw50Bo8zlxXLGBwjJEG5D//0aEN5u1zV395FA4VSGNniiMDgaIGRD2MwLEK6eGVI8Y8YirEGKX4pVFwmENAjLMfwFKEF4G+okFO65DAIhDcL9fQFCuyFpwzPUc689I1g9WqZVPxNASIHwMi9A+Nd8ljyr/73sAsKV01YgJEDYvBYgtB+SSi4vJCkgXLuAC4T+CDumC9CEkE1hJ7eAcPVWJhB6I+wXIPxVDjxnoxupBYSP1ccJgNAX4bgA4a9zZlEYoLyQpIDwuTVAyISQz6A6hEwK6csLSQoILY6YA6Efwn4BQp8RaSGwvDB4ES8QkiLkNKgQ4a3mKfLdiysgtGqQCYQ+CJsFCH3XSCkUUpYXMhTxAiEhwssLCL9TWLGU2tOVF3b8BoHQA+GJ16BKhLehZCm1pyovbJYIuyZA6IxwOy9AuEIhzzFNmvJCkrGN9fkBIHRFWLD/uToRrjnNTVFqT1FeeHpFOUkHhK4I+wUIqZZIScqG/AubSAoIHU6zAqEjwssChHTTQpL731chTQGhAUIuhJsZCNfX2nMV+cYvIHT6IQBCN4TjAoSk59dIhhZ97AJCt4cxEDohbBYgJB6QknymfdwCQsfFISB0QVg+gJB8QEqyT97FLCB0XaAFQheE/QKE5CukNB9rE6+A0HmrEggdEO5fQEi/ZU+j0Km8kKSA0P3QDhA6IIz0h2pGuGpthqbI9xLHoMfxVSC0R9gsQGj/KCy4FNqXF45L3EIOILRHeAfCYI9CioeSbXkhxVTUq6QRCK0RXhYgDPcoLNjLC/sldnE/EFojnIAw4KOQZKHSZn7WsRfSA6E3wmgPQu0IB8O3Zbd+pbJZoqwFAaEXwgkIwz4KSUrt1+7ZkRQQ+jZdBEJLhKcFCAM/CkmOca47vXJaJDQBB0JLhCMQhj02Q1XQsOYsNUkBoX8jfiC0Q1jOQBj2BClZqf33CvezjFfSAKEdwmYBwvDjUaJSe5YCQgOE3AhHIAz7jhjKkWLPUEBogJAb4Yf/PzPfx7F3yorNr8M1VNrPYWAcj4Yv8iUpIKR5VTAlws72rrL/sesjhuJ0xdSRdamNkPLcekIsmNsPdmELCP17S5EjtI79mHwf+Tb0+uaeqgX+TN1ybBWSzb+bkAWEFF0WgdD6UeAzDO1Lk0R8GLaGuSX9v5QXkhQvURkEQqtcPAhWJpmcB4b1Uaoi30uwIl6ybxQIWW6K+86klGoIvl9PpvBXBQ4j69uwgVDElHAsTVop2nA98cmLfPchipcs3oYNhKQPgHiHKuQNSTkmhTQK/7+8kMQg5dAGCMMv143GQKHbpJBm+vb38sJukfZuYCAMPkOZTJppOSaFNM/Cv5YXNtEL6YHQJ2PkCbyweeFn8J1Csi29qaI8AuBbxAuEHnE6bHgyqaYcGFZmiA63/LmndxJoEAhDb9WPJt1cOVZmiErt/zhhRlJA2BggjJa9y6/mNmGExcCwMmOI3mr/pXAvo4gXCHkXR3uTcg5MCGlK7c3HU0YRLxDyLo5ukkZoHB6FbucW9gR++rtMg0AYdnF0Stugy6ywNvHeJy+lgBAIORF2iSMsOfYoBCkkKiAEQsN4cjTx0ajLePTsXMLyStQgEAZFmPpo1GU8ejZqFU5hDAKhRe5YG/1Hao7d+tjvpKMu4gVCw3hgpkseYcmJkOTstYAiXiB0j/3KwCV5hIYVIUkVkutzMNz8HgjXZ1HXl0riykxrVCqcArYnAcKQCDfpI/zkRRir+/I95FcJhECoCmERRWHYejQgBEJVCKMofIY9hg+EQKgLIclb7e0yB+6VB4RAqAwhTffseM0sgBAI9SMkKfJdn1fw3ghACITqENK8USlWMwsgBMIUEJKU2osxCIRAqBEhzVt2ozSUAUIgTASh2fGUF7Kc/gVCIFSJkKfIl6cMBghjIbSvxGuB8K85zTqbWQAhECaDMHyRL1fPWCAEQq0IQysM1MwCCIEwIYRhS+3ZDAIhECpGGLLUfuJ7sSsQAqFihOGKfBkNAiEQqkYYSuG9MkAIhEBo4pXa31l3eIEQCHUjDFHk+/f3awMhEAIht8LnzgAhEAJhxFL7mfsuA0Ig1I6QuNQ+eCE9EAJheghJS+1f/B2bgRAI9SMkLLWPYBAIgTAFhObjoaiIFwiBMEWEVKX2UV7hA4RAmARCs9dTxAuEQJgmwlHfSRkgBMKkEPYKz4wCIRCmhLDT8Ao0IATChBF2OmuYgBAIk0FIWmE/FUAIhEBoovaaGQsgBEIgjNvviVshEAKhcoQB+o+OQAiEQGjiduIegRAIgXBt9rPi/vdACIQJINw9Nb8JBgiBUD/Cj4fu9zEBIRBqRxj0jb0NEAIhEJqo767nK+8FQiDUirCcliUJhUAIhEoRhjb4bvl0AkIgBELD1ugwYuM1IARClQiLcWHIvANCIATCmAaZmnEDIRBqRMhkkOe1FEAIhAoR9gtbGNrOACEQ6kPIaJCj7QwQAqFXhgh/RbewJnjDi6gI7Q/+HdNBeLZGOCSB8KrNYHiFURHanzq6AGH2CJuFPYHbzkRFOOnoUg6Ev9kquHEjJG9msURveKEMYZ8OwoP17Xsr5CGsrf+Is0KDgRVGRTjmjND+9r0d5CE8MyM8zkucjED438F51ggFLo+2vL8k0QwG/f1XhnDZJIOwvKUwKbRel7nVHv/bLp7BkOsRURH2i6qVGeKfDPv71+sGDhLeie32ucRMkyTCRnxHSGEIr0b9aHQQ2VAmrsKoCI+LqvEo8cW2DuPRUpZB1iF10IYyS8xS+6gIN2repRoCof25NXFLMy3jX1BFN/hWeEoPoXGYZ782qSA8OyC8VZIMVje+EXU5LQISptQ+LsJp0TQrJEZY37Q/Ch0ehK7bhBQGKZZW531yCF1KM1/bRBCWLgglbdg7PcrraEW8z10vtOFFXIROn8qUCEKX5VFJ2xROT/IhWjOLr2cYhcLHNjGEJw0vrgqGsHVCKGWFtBz4htMj1WyOROEmLYTFLP+VOeEQOg3npCgs3J7j10gG/9xdGCWW2sdF6PqZNEkgdJsUvhUKWCKt3Aw6DaZ7wh0+ki5tU5UUwl7D6+NCIXScFL4VRp8X1o6XPkRqKNPQ9kokLrWPjPDk+jGMZQII25trzkbfuqjjlLAjPnstUGFkhIXz3s200Y/Q+V6+3T4jPgzrT8Yfj4a8Colk25+0yDcyQuP+gTy7UjvC8uaRNtLMsGo9Ltr6K2te9JWA4hTGRugz2Hh0hW6Exud+fk+wrvwOz16X3MZoZvHPHa2KRGE6CDdeH8SjPxWaER5unhmu50PNMiIoq7r2E+gwGg1jkOgweJ8MQu+Nm3nsmuNWKcJiuGWVgr+Zxa+HjRtRCqMjjNBF0jEBEJo2K4OWo9H9HK5jKEmBcJ8KwmrOGeEhK4R2h893z5BbCduHnLYz0RHyveRKIkKT03h0YG8o87vtPArjRBbiI7xkjfCcEUKrc6ObR+hDnhSjXZqGF/ERmnvOCDNamhkK5oYy35U7HKUoFICwyRmhU6eZ9B+EFHsI3xf+kSg8JYGweOSMsMzmUVjyNrNY87Z5in1IgrYzAhDyv29OEsJsHoUtc0OZPddpAP+2MxIQFs+cEZaZIKx4m1kc+c7kPHcJIOR9Bbk0hJk8CltWg+vXSxoBbWdEICwfOSPMYoHUoifHyLtm2cVvOyMCoY4F0lAIszg2c2Y9vNFwL0n4tZ2RgdBMOSPM4ATpwDo16fhnQ15tZ4Qg3L1yRlglj7DmBGF9rrqP3PBCCEINazPhECa/NtNyDg37OOeXPRRKQahgbSYgwsTPca9elWliVbyPUUvtpSBUcI47JMIag9GAhfQ82yLubWfEIJQ/IA2JMOlqijOnQUcIRcxnoRyExZQzwoRXSNdOCE+vcIX0shVuBb25e84ZYbIHuddOCClKGnyWKEkaIfbaEUqfFoZFmOy0sGZsKOPVdy6eQkkIhXe6CIww0Wnhma+hjO/bkkjakXbaERZjzgiTVLiykpei7ZL/ewNJ2pE2yhHSjAjUIkxwz77layhD8QZdiqYaDg0vZCGk+S1SizA5hZ983/qT5F3yFO1I7RUKQ0jTGlktwsQ2Kla2dqomCeXtdI0WrdvOSENI0xpZLcKkFK7cnCBpZnGkuv8oVohsr0YcQrN75IwwoRHpyucghUGa9p90eyWWz2V5CMWOSHkQJrNG2hYCm1lwnRqwm6EKREizX6MWYSIKW8ZdKeI78jQzr9VKRGjKMWeESbS7uDKez+io7z+Kk+Q2u5YiEcrctWdDaGrt50iHM6PBnv7+o1B43yhH+C6xfmWM0JS6F0mHSnIzizVpXpyn6KQiNMdHxgh1TwyvnM0sxjC3X8PZ8EIsQlONOSPUOyQd6gQM0lzcWoVyEb4HK6+MEWodkrYl58PGuaOEqJ8IyQjN6Z4xQpUPw/WPwajNLNgmrOsuUDRCU/Rzxgjfx2eGNBdFiQz6FfHyKNSP8H2UdMwZoa4xaVvybogHNsjXCFE6wvdP5j1jhO8xqRaGbW14j4b5FtLL2caUj9AUzT1jhO9l4jY1gmY3SyikZzo00qeA8OtpOGWM8IvhkBJBknIhikJ6JoVdGgjfc4gxY4TvuaHgJZrBkiBJyShNIT1TN9wmEYTvOq/+mS/Cr8mhTIftwUQoVaMqpJdR7qgH4ftX6TLO+SL8sUgjzOHnuYzSRoiukF6EQk0Ivz6RZnzli/DH81AKxKE9l0KfLPKaj/2+7YwyhF+fyaWfXtki/AnxM6bEYWivh1Lu6M4IbPXw22e3PoQ/vspLP05zrgh/Ujxf27YdhoGN3vDZttdzXUpf56BX+Ag7i9WJ8Ocz8dj0/ThOd54Vm/8AgAQWr/VL/bQAAAAASUVORK5CYII=';
@@ -299,7 +431,7 @@ const SZABV = {
 // Kézi megadás: a legördülők tartalma. Környezeti osztályból csoportonként egy választható.
 const DMAX = ['4','8','16','24','32'];
 // F1: billenős autóval megy, a többi mixerrel.
-const KONZ = {F1:'földnedves, billenős autó',F2:'képlékeny',F3:'lágy, általános',F4:'folyós, falhoz, pumpához'};
+const KONZ = {F1:'földnedves, billenős autó',F2:'képlékeny',F3:'lágy, általános',F4:'folyós, falhoz, pumpához',F5:'nagyon folyós'};
 // Útépítési előírások
 const EUT = {ckt:['e-UT 06.03.53:2025','Kötőanyag nélküli és hidraulikus kötőanyagú burkolatalapok'],cp:['e-UT 06.03.37:2021','Beton- és kompozitburkolatok tervezése és építése']};
 const KORNY = {
@@ -319,7 +451,7 @@ const KERD = {
  hely:{t:'Hol lesz a szerkezet?',o:[['b','Száraz belső térben'],['v','Kint, esőtől védve'],['k','Kint, éri az eső']]},
  so:{t:'Szórják majd télen sóval?',h:'Az autó is hordhat rá sót az útról.',o:[['n','Nem'],['i','Igen, előfordulhat']]},
  viz:{t:'Nyomja majd víz?',h:'Például magas talajvíz a pince körül.',o:[['0','Nem'],['1','Igen, 2 méterig'],['2','Igen, 2–10 méter'],['x','Nem tudom']]},
- mely:{t:'Milyen magasan áll benne a víz?',o:[['1','2 méter alatt'],['2','2–10 méter'],['3','10 méter fölött']]},
+ mely:{t:'Milyen magasan áll benne a víz?',h:'A falmagassághoz igazítjuk. Ha a víz alacsonyabban áll, válasszon mást.',o:[['1','2 méter alatt'],['2','2–10 méter'],['3','10 méter fölött']]},
  talaj:{t:'Mit mutat a talajvizsgálat?',h:'A szulfátos talajvíz megtámadja a betont.',o:[['x','Nincs vizsgálat'],['0','Nem agresszív'],['1','Enyhén agresszív'],['2','Mérsékelten'],['3','Erősen']]},
  klor:{t:'Klóros vagy sós lesz a víz?',o:[['i','Igen, úszómedence'],['n','Nem, víztároló']]},
  fagy:{t:'Átfagyhat télen a nedves beton?',o:[['i','Igen, kültéri'],['n','Nem']]},
@@ -366,7 +498,7 @@ function mezok(elem,f){const E=ELEM[elem];
 const jo=x=>typeof x=='number'&&x>0&&x<=1e6;
 // Hibás vagy hiányzó méretek egy részben. Amíg van ilyen, nincs ár.
 function reszHiba(elem,r,i){const n=reszNev(i)+' rész: ',h=[];
- for(const[k,t]of mezok(elem,r.f))if(k=='fok'?!(typeof r.fok=='number'&&r.fok>0&&r.fok<=360):!jo(r[k]))h.push(n+(k=='fok'?'a szög 1 és 360 fok közötti legyen':'hiányzik vagy hibás: '+t.toLowerCase()));
+ for(const[k,t]of mezok(elem,r.f))if(k=='fok'?!(typeof r.fok=='number'&&r.fok>0&&r.fok<=360):!jo(r[k]))h.push(n+(k=='fok'?'a szög 1 és 360 fok közötti legyen':(r[k]===''||r[k]==null?'hiányzik: ':'hibás: ')+t.toLowerCase()));
  if(!(Number.isInteger(r.db)&&r.db>=1&&r.db<=999))h.push(n+'a darabszám egész szám legyen, 1 és 999 között');
  if(!h.length&&!(reszM3(r)>0))h.push(n+'a fal vastagabb, mint ami a külső méretbe belefér');
  return h}
@@ -391,7 +523,7 @@ function napHiba(n,ma){const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(n||'');if(!m)retur
  if(n<=ma)return'A betonozás napja csak a mai napnál későbbi lehet.';
  return n>(+ma.slice(0,4)+1)+ma.slice(4)?'Legfeljebb egy évre előre lehet napot választani.':''}
 // A vevő által kért pumpacső hossza egész méterben. Üresen 0, hibásnál NaN.
-function csoMeter(x){const t=String(x==null?'':x).trim();if(!t)return 0;return/^\d{1,3}([.,]\d+)?$/.test(t)?Math.ceil(num(t)):NaN}
+function csoMeter(x){const t=String(x==null?'':x).trim();if(!t)return 0;return/^\d{1,5}([.,]\d+)?$/.test(t)?Math.ceil(num(t)):NaN}
 function cimTisztit(c){c=c||{};const x=(v,n)=>String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,n);return{irsz:x(c.irsz,4),telep:x(c.telep,60),utca:x(c.utca,120)}}
 function cimHiba(c){return!/^[1-9]\d{3}$/.test(c.irsz)?'Az irányítószám négy számjegy.':!c.telep?'Adja meg a települést.':!/\d/.test(c.utca)||c.utca.length<4?'Adja meg az utcát és a házszámot, vagy a helyrajzi számot.':''}
 // Közúti távolság a település központjáig, km. Csak addig kell, amíg nincs bekötve a szerver.
