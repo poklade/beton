@@ -204,7 +204,7 @@ small,.dim{color:var(--dim);font-size:14px;font-weight:400}
 <div id="naptar" role="dialog" aria-label="Betonozás napjának kiválasztása" hidden></div><p id="naphiba" role="status" style="color:var(--e);font-weight:600"></p><p class="dim">Egy rendelés egy napra szól. Más napra adjon fel külön rendelést. Ünnepnapon nem szállítunk. Szombat 14 órától hétfő reggel 7-ig hétvégi pótlék jár. November 15. és március 15. között téli pótlék jár.</p></div>
 </div></section>
 <style>.lista span:last-child{white-space:nowrap}.szall{background:var(--soft)}.lista{list-style:none;margin:0;padding:0}.lista li{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;padding:9px 10px;border-bottom:1px solid var(--line)}.lista li>:last-child{text-align:right}.lista .on{background:var(--r);color:#fff;font-weight:600;border-radius:4px;border-color:transparent}.ket{grid-template-columns:1fr 1fr!important}
-.uzen{padding:12px 14px;background:var(--bg);border-radius:4px;max-width:none}.uzen b{font:700 30px/1.1 "Barlow Semi Condensed",sans-serif;display:block}.uzen:empty{display:none}#utdij b{font-size:22px}</style>
+.uzen{padding:12px 14px;background:var(--bg);border-radius:4px;max-width:none}.uzen b{font:700 30px/1.1 "Barlow Semi Condensed",sans-serif;display:block}.uzen:empty{display:none}#utdij b{font-size:22px}#terkep{position:relative;aspect-ratio:3/2;overflow:hidden;border-radius:4px;background:var(--line);cursor:crosshair}#terkepkep{width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}#terkepkep:not([src]){visibility:hidden}#terkep.tolt #terkepkep{opacity:.5}#zaszlo{position:absolute;width:56px;height:60px;margin:-56px 0 0 -16px;padding:2px 8px 10px;background:none;border:0;touch-action:none;cursor:grab;filter:drop-shadow(0 2px 3px #000a)}#zaszlo:active{cursor:grabbing}.nagyit{position:absolute;right:8px;top:8px;display:grid;gap:6px}.nagyit button{width:44px;height:44px;padding:0;border-radius:4px;border:1px solid #161615;background:#fff;color:#161615;font:700 24px/1 sans-serif}</style>
 <section class="band szall" id="szallitas"><div class="in two">
 <div class="stk"><h2>Hová szállítsuk?</h2>
 <p>A fuvardíj a kecskeméti üzemtől mért közúti távolság övezete szerint alakul, köbméterenként. Mixerrel egy forduló 7 m³: ha a mennyiség nem osztható 7-tel, az utolsó forduló törtfuvar, és 7 m³ díja jár érte. Billenős autónál 6 m³ alatti fuvarra jár törtfuvar. Ehhez a pontos cím kell. A távolságot lehetőség szerint 32 tonnás teherautóval járható úton mérjük.</p>
@@ -215,6 +215,10 @@ small,.dim{color:var(--dim);font-size:14px;font-weight:400}
 <button class="fo" id="mer" type="button">Távolság mérése</button>
 <p class="uzen" id="tavall" role="status"></p>
 <p class="uzen" id="utdij" role="status"></p>
+<div class="stk" id="terkepd" hidden><h3>Pontosan ide szállítsuk?</h3><p class="dim">Húzza a zászlót oda, ahol a betont le kell üríteni, vagy koppintson a helyre. A távolságot onnan mérjük újra.</p>
+<div id="terkep"><img id="terkepkep" alt="Műholdkép a szállítási címről" draggable="false"><button type="button" id="zaszlo" aria-label="Szállítási hely zászlója. A nyilakkal is mozgatható."><svg viewBox="0 0 40 48" width="40" height="48" aria-hidden="true"><path d="M8 46V4" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M8 5h27l-7 9 7 9H8z" fill="#d72622" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M8 46V4" stroke="#161615" stroke-width="3.5" stroke-linecap="round"/></svg></button>
+<div class="nagyit"><button type="button" id="kozelit" aria-label="Közelítés">+</button><button type="button" id="tavolit" aria-label="Távolítás">−</button></div></div>
+<p id="terkepall" class="dim" role="status"></p><button type="button" class="fo mas" id="vissza" hidden>Vissza a beírt címhez</button></div>
 <label for="km" id="kezi" hidden>Becsült közúti távolság az üzemtől, km<input id="km" inputmode="decimal"></label>
 <ul class="lista" id="ovez"></ul></div>
 <div class="stk"><h2>Kell betonpumpa?</h2><div class="opt" id="pkell"></div>
@@ -520,7 +524,9 @@ function napHiba(n,ma){const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(n||'');if(!m)retur
  return`Ezen a napon ünnep van (${u}), nem szállítunk. A következő munkanap: ${napSzoveg(k)}`}
 // A vevő által kért pumpacső hossza egész méterben. Üresen 0, hibásnál NaN.
 function csoMeter(x){const t=String(x==null?'':x).trim();if(!t)return 0;return/^\d{1,5}([.,]\d+)?$/.test(t)?Math.ceil(num(t)):NaN}
-function cimTisztit(c){c=c||{};const x=(v,n)=>String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,n);return{irsz:x(c.irsz,4),telep:x(c.telep,60),utca:x((c.utca??'')+(c.hsz?' '+c.hsz:''),120)}}
+function cimTisztit(c){c=c||{};const x=(v,n)=>String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,n);const p=pontJo(c.pont);return{irsz:x(c.irsz,4),telep:x(c.telep,60),utca:x((c.utca??'')+(c.hsz?' '+c.hsz:''),120),...(p?{pont:p}:{})}}
+// A térképen megjelölt hely [szélesség, hosszúság], csak Magyarország környékén
+function pontJo(p){return Array.isArray(p)&&p.length==2&&p.every(x=>typeof x=='number')&&p[0]>45.7&&p[0]<48.6&&p[1]>16&&p[1]<23?p.map(x=>+x.toFixed(6)):null}
 function cimHiba(c){return!/^[1-9]\d{3}$/.test(c.irsz)?'Az irányítószám négy számjegy.':!c.telep?'Adja meg a települést.':!/\d/.test(c.utca)||c.utca.length<4?'Adja meg az utcát és a házszámot, vagy a helyrajzi számot.':''}
 // Közúti távolság a település központjáig, km. Csak addig kell, amíg nincs bekötve a szerver.
 // Forrás: OpenStreetMap-útvonaltervező, a leggyorsabb úton.
@@ -619,14 +625,17 @@ function araz(R,tet,L){
  const km=tized(R.km),ov=ovezet(km,L),ovb=ovezet(km,L,1);
  if(!(km>=0))kell_.push('szállítás');else if(!ov)hi.push('szállítás erre a távolságra');
  else{const fajtak=new Map();for(const[i,x]of tet.entries()){const q=fajtak.get(x.fajta)||{v:0,b:billencs(x.A),n:[]};q.v+=x.V;q.n.push(i+1+'.');fajtak.set(x.fajta,q)}
-  let kism=false,kisb=false;
+  let kism=false,kisb=false,fordulo=0;
   for(const{v,b,n}of fajtak.values()){
    // b: billenős autó (F1 és CKt), különben mixer. A rakománynál kisebb utolsó fuvar törtfuvar.
    const rak=b?e.billencs_m3:e.mixer_m3,min=b?e.min_fuvar_billencs_m3:e.min_fuvar_m3,o=b?ovb:ov;
    if(!(rak>0&&min>0&&o)){hi.push('szállítás billenős autóval');continue}
    const teli=Math.floor(v/rak),mar=v-teli*rak,fuv=teli+(mar>0?1:0),tort=mar>0?Math.max(0,min-mar):0,ut=fajtak.size>1?` (${n.join(', ')} tétel)`:'';
+   fordulo+=fuv;
    be(`Szállítás ${b?'billenős autóval':'mixerrel'}, ${o.nev} övezet, ${fuv} fuvar, ${fmt(v,1)} m³ × ${fmt(o.dij)} Ft${ut}`,v*o.dij,'Szállítás');
    if(tort){if(b)kisb=true;else kism=true;be(`Törtfuvar ${b?'billenős autóval':'mixerrel'}, ${fmt(tort,1)} m³ különbözet ${fmt(min)} m³-ig × ${fmt(o.dij)} Ft${ut}`,tort*o.dij,'Szállítás')}}
+  const ud=R.ud?utdijFt(R.ud,L):0;be(`Útdíj, ${fordulo} fuvar oda-vissza × ${fmt(ud)} Ft`,fordulo*ud,'Szállítás');
+  if(!R.ud)meg.push('Az útdíj nincs az árban, az üzem egyezteti.');else if(ud)meg.push('Az útdíj számított érték a HU-GO díjtételeivel, négytengelyes, EURO VI-os autóra.');
   if(fajtak.size>1)meg.push('A különböző betonok külön autóban érkeznek, ezért a fuvardíj betonfajtánként jár.');
   if(kism)meg.push(`Törtfuvar: egy mixer forduló ${fmt(e.mixer_m3)} m³. Ha a mennyiség nem osztható ${fmt(e.mixer_m3)}-tel, az utolsó fordulónál is ${fmt(e.min_fuvar_m3)} m³ fuvardíja jár.`);
   if(kisb)meg.push(`Törtfuvar: billenős autóval ${fmt(e.min_fuvar_billencs_m3)} m³-nél kisebb fuvarnál is ${fmt(e.min_fuvar_billencs_m3)} m³ fuvardíja jár.`);
@@ -699,10 +708,10 @@ function helyMeg(R){const h=R.helyszin||{},m=[];
  if(h.vezetek=='i')m.push('Villanyvezeték van a közelben. A gép felállását és a munkaterületet a szállítás előtt egyeztetni kell a diszpécserrel.');
  if(Object.values(h).includes('x'))m.push('A helyszín adatait a diszpécser a visszaigazoláskor pontosítja.');return m}
 // A megrendelési táblázat: tételenként egy sor, közös rendelésszámmal
-const RENDELES_FEJ=['Rendelésszám','Beérkezés ideje','Név','Telefon','E-mail','Cím','Betonozás napja','Csoport','Szerkezet','Méretek','Mértékegység','Beton jele','m³','Pumpa','Tájékoztató ár (nettó beton, Ft)','Állapot','Rendelés összesen (bruttó, Ft)','Megjegyzés','Kért időpont','Helyszín','Csatolmányok','Útdíj fordulónként (nettó, Ft)'];
+const RENDELES_FEJ=['Rendelésszám','Beérkezés ideje','Név','Telefon','E-mail','Cím','Betonozás napja','Csoport','Szerkezet','Méretek','Mértékegység','Beton jele','m³','Pumpa','Tájékoztató ár (nettó beton, Ft)','Állapot','Rendelés összesen (bruttó, Ft)','Megjegyzés','Kért időpont','Helyszín','Csatolmányok','Útdíj fordulónként (nettó, Ft)','Hely a térképen'];
 const UJ_ALLAPOT='Új, visszaigazolásra vár';
 function rendelesSorok(a,R,vevo,szam,ido,csat){
- return a.tet.map(x=>[szam,ido,vevo.nev,vevo.tel,vevo.email,cimSzoveg(R.cim),R.nap,CSOP[x.t.csop],x.nev,meretei(x.t,R.u).join('; '),R.u,x.jel,x.V,R.pumpa=='n'?'nem kell':a.P.pu?pumpaNev(a.P.pu.kod)+(a.P.pu.cso?`, cső ${a.P.pu.cso} m`:'')+(a.P.pu.tul?', egyedi':''):'egyedi',x.hi.length?'egyedi':x.ar,UJ_ALLAPOT,a.P.hi.length?'egyedi':a.P.brutto,vevo.megjegyzes,R.ido?R.ido+':00':'egyeztetés szerint',a.helyszin.map(h=>h.join(' ')).join('; '),csat||'',R.utdij==null?'':R.utdij])}
+ return a.tet.map(x=>[szam,ido,vevo.nev,vevo.tel,vevo.email,cimSzoveg(R.cim),R.nap,CSOP[x.t.csop],x.nev,meretei(x.t,R.u).join('; '),R.u,x.jel,x.V,R.pumpa=='n'?'nem kell':a.P.pu?pumpaNev(a.P.pu.kod)+(a.P.pu.cso?`, cső ${a.P.pu.cso} m`:'')+(a.P.pu.tul?', egyedi':''):'egyedi',x.hi.length?'egyedi':x.ar,UJ_ALLAPOT,a.P.hi.length?'egyedi':a.P.brutto,vevo.megjegyzes,R.ido?R.ido+':00':'egyeztetés szerint',a.helyszin.map(h=>h.join(' ')).join('; '),csat||'',R.utdij==null?'':R.utdij,R.terkep||''])}
 const UZEM = {nev:'Roxit Beton Kft.',hely:'Kecskeméti betonüzem, 6000 Kecskemét, Mindszenti krt. 71.',tel:'+36 1 358 5225'};
 const ZARO = 'Ez tájékoztató árajánlat a honlapon megadott adatok alapján. A végleges árat és időpontot az üzem igazolja vissza. Teherhordó szerkezetnél a statikus tervező előírása a mérvadó.';
 /*MOTOR VEGE*/
@@ -713,13 +722,13 @@ const ma=()=>iso(new Date()),nappal=n=>{const d=new Date();d.setDate(d.getDate()
 const het=()=>{const d=nappal(7);while(d.getDay()%6==0||unnep(iso(d)))d.setDate(d.getDate()+1);return iso(d)};
 const masolat=x=>JSON.parse(JSON.stringify(x));
 // dr: a félkész tételek szerkezetenként, ezért visszalépéskor sem vesznek el a méretek
-let S={csop:'haz',elem:null,akt:0,u:'cm',dr:{},tetelek:[],bed:'cs',pumpa:'n',tav:'20',cso:'',cim:{irsz:'',telep:'',utca:'',hsz:''},ido:'',helyszin:{},kobm:false,km:null,mod:'k',kozel:false,ut:'',ud:null,nap:het(),szerk:null,regi:null,av:null};
+let S={csop:'haz',elem:null,akt:0,u:'cm',dr:{},tetelek:[],bed:'cs',pumpa:'n',tav:'20',cso:'',cim:{irsz:'',telep:'',utca:'',hsz:''},ido:'',helyszin:{},kobm:false,km:null,mod:'k',kozel:false,ut:'',ud:null,hely:null,nap:het(),szerk:null,regi:null,av:null};
 // Claude-munkapéldányból a szerver nem érhető el, ott a beépített árlista és a próbamód működik.
 const SZERVER=window.claude?.use?'':API_URL;
 let {L}=arlista(csvOlvas(BEEPITETT_CSV)),forras='Kecskeméti üzemi árak, 2026. 12. 27.',arKesz=!SZERVER,akt;
 const gomb=(o,a,k)=>o.map(([x,n])=>`<button type="button" ${k}="${x}" aria-pressed="${x==a}">${n}</button>`).join('');
 const vazlat=()=>S.dr[S.csop+'.'+S.elem]??={csop:S.csop,elem:S.elem,v:{...ALAPV},terv:'',raah:true,kob:S.kobm?'':null,sorok:masolat(ELEM[S.elem].m)};
-const rendeles=()=>({tetelek:S.tetelek.length?S.tetelek:S.elem?[vazlat()]:[],u:S.u,bed:S.bed,pumpa:S.pumpa,tav:num(S.tav),cso:csoMeter(S.cso),cim:cimTisztit(S.cim),km:num(S.km),mod:S.mod,kozel:S.kozel,ut:S.ut,nap:S.nap,ido:S.ido,helyszin:S.helyszin});
+const rendeles=()=>({tetelek:S.tetelek.length?S.tetelek:S.elem?[vazlat()]:[],u:S.u,bed:S.bed,pumpa:S.pumpa,tav:num(S.tav),cso:csoMeter(S.cso),cim:cimTisztit(S.cim),km:num(S.km),ud:szv>=3&&S.mod=='t'?S.ud:null,mod:S.mod,kozel:S.kozel,ut:S.ut,nap:S.nap,ido:S.ido,helyszin:S.helyszin});
 
 // ---- Rajz és nagyítás
 const ROVID={alap:'Alap',fodem:'Födém',lemez:'Alaplemez',pincefal:'Pincefal',szerelo:'Szerelőbeton',udvar:'Kocsibeálló',jarda:'Járda',mezo:'Trágyatároló, siló',medence:'Medence, víztároló',cp:'CP burkolat',ckt:'CKt útalap',szegely:'Szegélybeton'};
@@ -826,7 +835,7 @@ function szamol(){
  const R=rendeles(),a=akt=ajanlat(R,L,forras,ma()),P=a.P;
  $('kosar').innerHTML=S.tetelek.map((t,i)=>{const x=tetelAraz(t,L);return`<li><div><b>${i+1}. ${esc(x.nev)}</b> <span class="dim">${CSOP[t.csop]}</span><br>${meretei(t,S.u).map(esc).join('<br>')}<br><span class="dim">${esc(x.jel)}</span></div><div class="jobb"><b>${fmt(x.V,1)} m³</b><br>${x.hi.length?'egyedi ár':fmt(x.ar)+' Ft'}<br><button type="button" class="lnk" data-szerk="${i}" aria-label="${i+1}. tétel, ${esc(x.nev)} módosítása"${S.szerk===i?' disabled':''}>${S.szerk===i?'Szerkesztés alatt':'Módosítás'}</button> <button type="button" class="lnk" data-del="${i}" aria-label="${i+1}. tétel, ${esc(x.nev)} törlése">Törlés</button></div></li>`}).join('');
  $('kosall').textContent=S.tetelek.length?`${S.tetelek.length} tétel, ${fmt(S.tetelek.reduce((q,t)=>q+tetelAraz(t,L).V,0),1)} m³.`+(S.szerk!=null?` ${nevelo(S.szerk+1)} ${S.szerk+1}. tétel módosítása a „Módosítás mentése” gomb után számít bele az árba.`:S.elem?' A most szerkesztett tétel csak a „Hozzáadom a rendeléshez” gomb után kerül bele.':''):S.elem?'Még nincs hozzáadott tétel. Az ár addig a most szerkesztett tételre vonatkozik.':'Még nincs tétel. Válasszon egy részt a rajzon.';
- const ud=S.mod=='t'&&S.ud,uk=ud&&[[ud[0],'gyorsforgalmi út'],[ud[1],'főút']].filter(x=>x[0]>=.05).map(x=>fmt(x[0],1)+' km '+x[1]).join(', ');$('utdij').innerHTML=ud?`<b>${fmt(utdijFt(ud,L),0)} Ft</b>nettó útdíj egy fordulóra, oda-vissza. ${uk?'Díjköteles szakasz: '+uk+'.':'Az útvonalon nincs díjköteles szakasz.'} Számított érték a HU-GO díjtételeivel, négytengelyes, EURO VI-os autóra. A lenti ár nem tartalmazza.`:'';
+ const ud=S.mod=='t'&&S.ud,uk=ud&&[[ud[0],'gyorsforgalmi út'],[ud[1],'főút']].filter(x=>x[0]>=.05).map(x=>fmt(x[0],1)+' km '+x[1]).join(', ');$('utdij').innerHTML=ud?`<b>${fmt(utdijFt(ud,L),0)} Ft</b>nettó útdíj egy fordulóra, oda-vissza. ${uk?'Díjköteles szakasz: '+uk+'.':'Az útvonalon nincs díjköteles szakasz.'} Számított érték a HU-GO díjtételeivel, négytengelyes, EURO VI-os autóra. ${szv>=3?'Az ár fordulónként tartalmazza.':'A lenti ár nem tartalmazza.'}`:'';
  const ov=ovezetek(L,20),km=ovezet(num(S.km),L),ix=km?ov.findIndex(x=>x.ig==km.ig):-1,tol=Math.max(0,Math.min(ix-4,ov.length-6));
  const ovb=ovezetek(L,20,1);
  $('ovez').innerHTML='<li><b>Övezet</b><b>Mixer</b><b>Billenős autó</b></li>'+ov.slice(tol,tol+6).map((x,i)=>`<li class="${i+tol==ix?'on':''}"><span>${x.nev}</span><span>${fmt(x.dij)} Ft</span><span>${ovb[i+tol]?fmt(ovb[i+tol].dij)+' Ft':'–'}</span></li>`).join('');
@@ -911,7 +920,7 @@ const keresTelep=t=>{const k=sima(t),j=TELEP.get(k);if(!j)return null;const p=j.
 const cimseg=(t,g)=>{const d=$('cimseg');d.hidden=!t;d.replaceChildren();if(!t)return;const p=document.createElement('p');p.textContent=t;d.append(p);if(!g?.length)return;const o=document.createElement('div');o.className='opt';
  for(const[n,x]of g){const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>{cimbe(x.z,x.t);ujCim();cimseg('');$('utca').focus()};o.append(b)}d.append(o)};
 const cimbe=(z,t)=>{if(z!=null){S.cim.irsz=z;$('irsz').value=z}if(t!=null){S.cim.telep=t;$('telep').value=t}};
-const ujCim=()=>{S.km=null;S.kozel=false;S.ut='';S.ud=null;keres++;$('kezi').hidden=true;$('mer').disabled=false;allapot('');szamol()};
+const ujCim=()=>{helyTorol();S.km=null;S.kozel=false;S.ut='';S.ud=null;keres++;$('kezi').hidden=true;$('mer').disabled=false;allapot('');szamol()};
 const cimBaj=()=>{const c=S.cim,h=cimHiba({...cimTisztit(c),utca:'Fő 1'});return h||(c.utca.trim().length<2?'Adja meg az utcát.':!/\d/.test(c.hsz)?'Adja meg a házszámot vagy a helyrajzi számot.':'')};
 // Utcanevek a kiválasztott településhez. A szerver adja, a böngésző 30 napig megjegyzi.
 const UTCAK={};let szv=0; // szv: a szerverkód változata
@@ -938,19 +947,47 @@ $('telep').onchange=()=>{const m=keresTelep(S.cim.telep);if(m&&S.cim.telep!=m[0]
 // Ha a vevő egybe írta be, a házszám átkerül a saját mezőjébe.
 const utcaBont=c=>{const m=!c.hsz&&/^(.*\D)\s(\d+[\w\/.-]*(?:\s?\/\s?\w+)?)$/.exec(c.utca.trim());return m&&!/\.$/.test(m[2])?{...c,utca:m[1].trim(),hsz:m[2]}:c};
 $('utca').onchange=()=>{const u=utcaBont({...S.cim,hsz:''});if(u.hsz)S.cim=u;$('utca').value=S.cim.utca;$('hsz').value=S.cim.hsz;szamol()};
-for(const k of['irsz','telep','utca','hsz']){$(k).oninput=e=>{S.cim[k]=e.target.value;parosit(k);S.km=null;S.kozel=false;S.ut='';S.ud=null;keres++;$('kezi').hidden=true;$('mer').disabled=false;allapot('');szamol()};
+for(const k of['irsz','telep','utca','hsz']){$(k).oninput=e=>{S.cim[k]=e.target.value;parosit(k);helyTorol();S.km=null;S.kozel=false;S.ut='';S.ud=null;keres++;$('kezi').hidden=true;$('mer').disabled=false;allapot('');szamol()};
  $(k).onkeydown=e=>{if(e.key=='Enter')meres()}}
 $('mer').onclick=()=>meres();
+// ---- Műholdkép áthelyezhető zászlóval. A képet a szerver kéri a Google Térképtől, 600 × 400 képpont, Mercator-vetület.
+const TK={W:600,H:400,z:18,k:null,n:0,ido:0};
+const vet=z=>{const v=256*2**z;return{be:([a,b])=>{const s=Math.sin(a*Math.PI/180);return[(b+180)/360*v,(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*v]},ki:([x,y])=>[Math.atan(Math.sinh(Math.PI*(1-2*y/v)))*180/Math.PI,x/v*360-180]}};
+const helyTorol=()=>{delete S.cim.pont;S.hely=null;TK.k=null;TK.n++;clearTimeout(TK.ido);$('terkepd').hidden=true;$('terkepkep').removeAttribute('src')};
+const zaszloHely=()=>{const v=vet(TK.z),k=v.be(TK.k),p=v.be(S.hely);return[p[0]-k[0]+TK.W/2,p[1]-k[1]+TK.H/2]};
+function zaszlo(){const[x,y]=zaszloHely();$('zaszlo').style.left=x/TK.W*100+'%';$('zaszlo').style.top=y/TK.H*100+'%'}
+// Az új cím körül új képet kér. Ha a zászló a meglévő képen belül maradt, a kép marad.
+async function terkep(){if(!SZERVER||!S.hely){$('terkepd').hidden=true;return}
+ $('vissza').hidden=!S.cim.pont;
+ if(TK.k){const[x,y]=zaszloHely();if(x>70&&x<TK.W-70&&y>80&&y<TK.H-40){zaszlo();return}}else TK.z=S.kozel?15:18;
+ return kepKer()}
+async function kepKer(){const n=++TK.n;$('terkep').classList.add('tolt');$('terkepall').textContent='A műholdkép töltődik…';let r=null;
+ try{r=await post({muvelet:'terkep',lat:S.hely[0],lng:S.hely[1],zoom:TK.z})}catch{}
+ if(n!=TK.n||!S.hely)return;$('terkep').classList.remove('tolt');
+ if(!r||!/^data:image\/(png|jpeg|jpg|gif);base64,/.test(r.kep||'')){$('terkepall').textContent='A műholdkép most nem érhető el.';if(!TK.k)$('terkepd').hidden=true;return}
+ TK.k=S.hely.slice();$('terkepkep').src=r.kep;$('terkepd').hidden=false;$('terkepall').textContent='';$('kozelit').disabled=TK.z>=20;$('tavolit').disabled=TK.z<=12;zaszlo()}
+function zaszloIde(x,y){const v=vet(TK.z),k=v.be(TK.k);S.hely=v.ki([k[0]+Math.max(0,Math.min(TK.W,x))-TK.W/2,k[1]+Math.max(0,Math.min(TK.H,y))-TK.H/2]);zaszlo()}
+// A zászló új helye a cím része lesz, a szerver onnan mér.
+function zaszloKesz(){const p=pontJo(S.hely);if(!p)return;S.hely=S.cim.pont=p;$('vissza').hidden=false;meres()}
+const kepPont=e=>{const b=$('terkep').getBoundingClientRect();return[(e.clientX-b.left)/b.width*TK.W,(e.clientY-b.top)/b.height*TK.H]};
+{let fog=null;const z=$('zaszlo');
+ z.onpointerdown=e=>{if(!TK.k)return;e.preventDefault();z.focus({preventScroll:true});z.setPointerCapture(e.pointerId);const[x,y]=kepPont(e),[a,b]=zaszloHely();fog=[a-x,b-y,x,y,false]};
+ z.onpointermove=e=>{if(!fog)return;const[x,y]=kepPont(e);if(!fog[4]&&Math.hypot(x-fog[2],y-fog[3])<4)return;fog[4]=true;zaszloIde(x+fog[0],y+fog[1])};
+ z.onpointerup=()=>{const m=fog?.[4];fog=null;if(m)zaszloKesz()};z.onpointercancel=()=>{const m=fog?.[4];fog=null;if(m)zaszloKesz()};
+ z.onkeydown=e=>{const d={ArrowLeft:[-8,0],ArrowRight:[8,0],ArrowUp:[0,-8],ArrowDown:[0,8]}[e.key];if(!d||!TK.k)return;e.preventDefault();const[x,y]=zaszloHely();zaszloIde(x+d[0],y+d[1]);clearTimeout(TK.ido);TK.ido=setTimeout(zaszloKesz,900)};
+ $('terkepkep').onclick=e=>{if(TK.k){zaszloIde(...kepPont(e));zaszloKesz()}}}
+$('kozelit').onclick=()=>{TK.z=Math.min(20,TK.z+1);kepKer()};$('tavolit').onclick=()=>{TK.z=Math.max(12,TK.z-1);kepKer()};
+$('vissza').onclick=()=>{helyTorol();meres()};
 const post=async o=>(await fetch(SZERVER,{method:'POST',body:JSON.stringify(o)})).json();
 // A szerver a Google Térképpel mér. Ha nincs bekötve vagy nem felel, a beépített településtáblázat ad becslést.
-async function meres(){const c=cimTisztit(S.cim),h=cimBaj();if(h){allapot(h);return}
- const n=++keres;$('mer').disabled=true;allapot('Mérjük a távolságot…');let r=null,ok='';
- if(SZERVER)try{r=await post({muvelet:'tavolsag',cim:c});if(r.hiba){ok=r.hiba+' ';r=null}else if(!r.jo&&!String(r.hol).toLowerCase().includes(c.telep.toLowerCase())&&!String(r.hol).includes(c.irsz)){ok='A térkép ezt a címet más településen találta meg, ezért azt nem vesszük figyelembe. ';r=null}}catch{ok='A térkép most nem érhető el. '}
+async function meres(uz=''){const c=cimTisztit(S.cim),h=cimBaj();if(h){allapot(h);return}
+ const n=++keres;$('mer').disabled=true;allapot('Mérjük a távolságot…');let r=null,ok=uz;
+ if(SZERVER)try{r=await post({muvelet:'tavolsag',cim:c});if(r.kint&&S.cim.pont){if(n!=keres)return;delete S.cim.pont;return meres(r.hiba+' ')}if(r.hiba){ok=r.hiba+' ';r=null}else if(!r.jo&&!String(r.hol).toLowerCase().includes(c.telep.toLowerCase())&&!String(r.hol).includes(c.irsz)){ok='A térkép ezt a címet más településen találta meg, ezért azt nem vesszük figyelembe. ';r=null}}catch{ok='A térkép most nem érhető el. '}
  if(n!=keres)return;$('mer').disabled=false;const b=tavBecsles(c);
- if(r){S.km=r.km;S.mod='t';S.kozel=!!r.kozel;S.ut=r.ut||'a';S.ud=udJo(r.ud);allapot('Talált cím: '+r.hol+'. '+(S.ut=='t'?'Teherautós útvonal, a térképen szereplő súlykorlátozásokkal és behajtási tilalmakkal. © openrouteservice.org by HeiGIT, térképadat: © OpenStreetMap közreműködői.':S.ut=='x'?'Figyelem: a térkép szerint ide 32 tonnás teherautóval nem lehet szabályosan behajtani. Ez a személyautós távolság, a megközelítést az üzem egyezteti.':'Ez személyautós útvonal, a súlykorlátozásokat az üzem ellenőrzi.'),fmt(r.km,1)+' km az üzemtől')}
- else if(b!=null){S.km=b;S.mod='b';S.ut='';S.ud=null;allapot(ok+`${c.telep} központjáig ennyi a közúti távolság. Ha pontosabban tudja, írja át lent. Az üzem ellenőrzi.`,'kb. '+fmt(b,1)+' km az üzemtől')}
- else{S.km='';S.mod='k';S.ut='';S.ud=null;allapot(ok+'Ehhez a címhez nincs mért távolságunk. Írja be a becsült kilométert, az üzem ellenőrzi.')}
- rendUrlap();szamol();if(S.km==='')$('km').focus()}
+ if(r){S.km=r.km;S.mod='t';S.kozel=!!r.kozel;S.ut=r.ut||'a';S.ud=udJo(r.ud);S.hely=pontJo(r.hely);allapot(uz+(S.cim.pont?'Megjelölt hely: ':'Talált cím: ')+r.hol+'. '+(S.ut=='t'?'Teherautós útvonal, a térképen szereplő súlykorlátozásokkal és behajtási tilalmakkal. © openrouteservice.org by HeiGIT, térképadat: © OpenStreetMap közreműködői.':S.ut=='x'?'Figyelem: a térkép szerint ide 32 tonnás teherautóval nem lehet szabályosan behajtani. Ez a személyautós távolság, a megközelítést az üzem egyezteti.':'Ez személyautós útvonal, a súlykorlátozásokat az üzem ellenőrzi.'),fmt(r.km,1)+' km az üzemtől')}
+ else if(b!=null){S.km=b;S.mod='b';S.ut='';S.ud=null;S.hely=null;allapot(ok+`${c.telep} központjáig ennyi a közúti távolság. Ha pontosabban tudja, írja át lent. Az üzem ellenőrzi.`,'kb. '+fmt(b,1)+' km az üzemtől')}
+ else{S.km='';S.mod='k';S.ut='';S.ud=null;S.hely=null;allapot(ok+'Ehhez a címhez nincs mért távolságunk. Írja be a becsült kilométert, az üzem ellenőrzi.')}
+ rendUrlap();szamol();terkep();if(S.km==='')$('km').focus()}
 
 $('masol').onclick=async()=>{try{await navigator.clipboard.writeText($('ossze').textContent);$('masol').textContent='Kimásolva'}catch{$('masol').textContent='Jelölje ki a szöveget kézzel'}setTimeout(()=>$('masol').textContent='Szöveg másolása',2500)};
 
@@ -1139,12 +1176,12 @@ $('arfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const r=ar
 $('ido').innerHTML='<option value="">Egyeztetjük</option>'+IDOK.map(o=>`<option value="${o}">${o}:00</option>`).join('');
 const MEZO=['nev','tel','email','megj'];
 function start(d){let m=d?.S;if(!m)try{m=JSON.parse(localStorage.getItem('betonvalaszto4'))}catch{}
- if(m)try{const t=tisztit(m);S={...S,...t,tetelek:t.tetelek.filter(x=>!tetelHiba(x).length),csop:Object.hasOwn(CSOP,String(m.csop))?m.csop:'haz',tav:String(m.tav??'20'),cso:String(m.cso??''),km:m.km??null,ud:udJo(m.ud),kobm:!!m.kobm,cim:utcaBont(Object.fromEntries(['irsz','telep','utca','hsz'].map(k=>[k,String(m.cim?.[k]??'').slice(0,120)]))),dr:{}};
+ if(m)try{const t=tisztit(m);S={...S,...t,tetelek:t.tetelek.filter(x=>!tetelHiba(x).length),csop:Object.hasOwn(CSOP,String(m.csop))?m.csop:'haz',tav:String(m.tav??'20'),cso:String(m.cso??''),km:m.km??null,ud:udJo(m.ud),kobm:!!m.kobm,cim:utcaBont(Object.fromEntries(['irsz','telep','utca','hsz'].map(k=>[k,String(m.cim?.[k]??'').slice(0,120)]))),dr:{}};const po=pontJo(m.cim?.pont);if(po)S.cim.pont=po;S.hely=pontJo(m.hely);
   for(const k in m.dr||{})try{const x=tisztitTetel(m.dr[k]);x.mk=!!m.dr[k].mk;S.dr[x.csop+'.'+x.elem]=x}catch{}
   S.elem=LISTA[S.csop].includes(m.elem)?m.elem:null;S.akt=S.elem&&vazlat().sorok[m.akt]?m.akt:0;const E=S.tetelek[m.szerk];S.szerk=S.regi=null;if(S.elem&&E&&m.regi&&E.elem==S.elem&&E.csop==S.csop&&S.tetelek.length==m.tetelek.length){S.szerk=m.szerk;S.regi={k:S.csop+'.'+S.elem,t:m.regi.t?tisztitTetel(m.regi.t):null}}
   if(S.km!=null&&Array.isArray(m.av))allapot(String(m.av[0]),String(m.av[1]));if(napHiba(S.nap,ma()))S.nap=het()}catch{}
  for(const k of MEZO)if(d?.F?.[k])$(k).value=d.F[k];
- rajz();if(S.elem)megy(kep(),KOZEL[S.csop][S.elem]||KOZEL.ipar[S.elem],1);urlap();rendUrlap();szamol();if(SZERVER&&S.km!=null&&S.mod=='b')meres()}
+ if(SZERVER)setTimeout(terkep);rajz();if(S.elem)megy(kep(),KOZEL[S.csop][S.elem]||KOZEL.ipar[S.elem],1);urlap();rendUrlap();szamol();if(SZERVER&&S.km!=null&&S.mod=='b')meres()}
 window.claude?.hot?.snapshot?.(()=>({S,F:Object.fromEntries(MEZO.map(k=>[k,$(k).value]))}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
 if(SZERVER)fetch(SZERVER).then(r=>r.json()).then(j=>{if(j.hiba)throw 0;const r=arlista(j.sorok);if(r.hiba.length)throw 0;szv=j.verzio||0;L=r.L;arKesz=true;forras=`Árlista kelte: ${new Date(j.frissitve).toLocaleDateString('hu-HU')}`;szamol()})
