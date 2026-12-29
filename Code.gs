@@ -27,7 +27,7 @@ const RENDELES_TABLA_ID = '' || beallitas('RENDELES');
 const UZEM_CIM = '6000 Kecskemét, Mindszenti krt. 71., Magyarország'; // innen mér a térkép
 // Teherautós útvonal: a mixer és a billenős autó közös, óvatos méretei (tonna, méter). Ha az Önök autói mások, itt írja át.
 const TEHERAUTO = { weight: 32, axleload: 10, height: 4, width: 2.55, length: 10 };
-const VERZIO = 3;            // a honlap ebből látja, mit tud a szerver
+const VERZIO = 4;            // a honlap ebből látja, mit tud a szerver
 const CSAT_DB = 5, CSAT_MB = 10; // csatolmány: legfeljebb ennyi fájl, összesen ennyi megabájt
 const CSATOLMANY_FIOK = ''; // ennek a Google-fióknak a Drive-jában is megjelenik a csatolmányok mappája
 const NAPI_LEVELEK = 40;     // ennyi ajánlatnál több nem megy ki egy nap
@@ -146,7 +146,7 @@ function utcaLista(html) {
   return Object.keys(ki);
 }
 
-// A vevő fájljai: csak PDF és kép, a tartalom eleje alapján is ellenőrizve.
+// A vevő fájljai: csak PDF, kép és makró nélküli Excel, a tartalom eleje alapján is ellenőrizve.
 function csatolmanyok(fajlok) {
   if (!Array.isArray(fajlok) || !fajlok.length) return [];
   if (fajlok.length > CSAT_DB) throw new Error('Legfeljebb ' + CSAT_DB + ' fájlt lehet csatolni.');
@@ -155,8 +155,14 @@ function csatolmanyok(fajlok) {
     const adat = String((f && f.adat) || '');
     meret += adat.length * 0.75;
     if (meret > CSAT_MB * 1048576) throw new Error('A csatolt fájlok együtt legfeljebb ' + CSAT_MB + ' MB-osak lehetnek.');
-    const t = [['JVBERi', 'application/pdf', 'pdf'], ['/9j/', 'image/jpeg', 'jpg'], ['iVBORw0KGgo', 'image/png', 'png']].filter(x => adat.indexOf(x[0]) === 0)[0];
-    if (!t) throw new Error('Csak PDF, JPG és PNG csatolható.');
+    const t = [['JVBERi', 'application/pdf', 'pdf'], ['/9j/', 'image/jpeg', 'jpg'], ['iVBORw0KGgo', 'image/png', 'png'],
+      ['UEsDB', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx']].filter(x => adat.indexOf(x[0]) === 0)[0];
+    if (!t) throw new Error('Csak PDF, kép és Excel (.xlsx) csatolható.');
+    if (t[2] === 'xlsx') {
+      // A zip fájlnevei olvashatók: csak makró nélküli Excel-munkafüzet jöhet.
+      const zip = Utilities.newBlob(Utilities.base64Decode(adat)).getDataAsString('ISO-8859-1');
+      if (zip.indexOf('xl/workbook.xml') < 0 || zip.indexOf('vbaProject') >= 0) throw new Error('Csak makró nélküli Excel-fájl (.xlsx) csatolható.');
+    }
     const nev = String(f.nev || '').replace(/\.[^.]*$/, '').replace(/[^\wÁÉÍÓÖŐÚÜŰáéíóöőúüű .-]/g, '_').slice(0, 60) || 'fajl';
     return { nev: (i + 1) + ' ' + nev + '.' + t[2], tipus: t[1], adat };
   });
@@ -225,7 +231,7 @@ function tavolsag(cim) {
   if (h) return { hiba: h };
   const cache = CacheService.getScriptCache();
   const szoveg = cimSzoveg(cim);
-  const kulcs = 'tav5_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, szoveg.toLowerCase() + (cim.pont || ''), Utilities.Charset.UTF_8));
+  const kulcs = 'tav6_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, szoveg.toLowerCase() + (cim.pont || ''), Utilities.Charset.UTF_8));
   const regi = cache.get(kulcs);
   if (regi) return JSON.parse(regi);
 
@@ -250,16 +256,16 @@ function tavolsag(cim) {
   const jel = { hol: t.formatted_address + (kozpont ? ' (a település központja, mert az utcát a térkép nem találja)' : ''), kozel: !cim.pont && (kozpont || !!t.partial_match || !t.address_components.some(c => c.types.indexOf('street_number') >= 0)) };
   const teher = teherautoval(p);
   if (teher.km >= 0) {
-    const kesz = { jo: true, hely, km: teher.km, ud: teher.ud, ut: 't', hol: jel.hol, kozel: jel.kozel };
+    const kesz = { jo: true, hely, km: teher.km, ud: teher.ud, ut: teher.cel ? 'c' : 't', hol: jel.hol, kozel: jel.kozel };
     cache.put(kulcs, JSON.stringify(kesz), 21600);
     return kesz;
   }
-  const u = Maps.newDirectionFinder().setOrigin(UZEM_CIM).setDestination(p.lat, p.lng).setMode(Maps.DirectionFinder.Mode.DRIVING).getDirections();
+  const u = Maps.newDirectionFinder().setOrigin(UZEM_CIM).setDestination(p.lat, p.lng).setMode(Maps.DirectionFinder.Mode.DRIVING).setAlternatives(true).getDirections();
   if (!u.routes || !u.routes.length) return { hiba: 'Ide nem találtunk útvonalat.' };
   const ki = {
     jo: true,
     hely,
-    km: Math.round(u.routes[0].legs[0].distance.value / 100) / 10,
+    km: Math.round(Math.min.apply(null, u.routes.map(r => r.legs[0].distance.value)) / 100) / 10,
     ut: teher.tilos ? 'x' : 'a', // x: teherautóval nem járható, a: a teherautós tervező nem felelt
     hol: jel.hol,
     kozel: jel.kozel,
@@ -268,15 +274,16 @@ function tavolsag(cim) {
   return ki;
 }
 
-// Műholdkép utcanevekkel a szállítási hely köré, 600 × 400 képpont. Külön kulcs nem kell hozzá.
+// Műholdkép utcanevekkel vagy sima térkép a szállítási hely köré. Külön kulcs nem kell hozzá.
 function muhold(d) {
   const p = pontJo([Number(d.lat), Number(d.lng)]), z = Math.round(Number(d.zoom));
   if (!p || !(z >= 11 && z <= 20)) return { hiba: 'Hibás térképkérés.' };
+  const meret = (x, alap) => Math.max(200, Math.min(1280, Math.round(Number(x)) || alap));
   const cache = CacheService.getScriptCache(), db = Number(cache.get('kep_db') || 0);
   if (db >= 200) return { hiba: 'A térkép most túlterhelt.' };
   cache.put('kep_db', String(db + 1), 3600);
-  const kep = Maps.newStaticMap().setSize(600, 400).setLanguage('hu').setCenter(p[0], p[1]).setZoom(z)
-    .setMapType(Maps.StaticMap.Type.HYBRID).setFormat(Maps.StaticMap.Format.JPG).getBlob();
+  const kep = Maps.newStaticMap().setSize(meret(d.w, 600), meret(d.h, 400)).setLanguage('hu').setCenter(p[0], p[1]).setZoom(z)
+    .setMapType(d.tipus === 'terkep' ? Maps.StaticMap.Type.ROADMAP : Maps.StaticMap.Type.HYBRID).setFormat(Maps.StaticMap.Format.JPG).getBlob();
   return { kep: 'data:' + kep.getContentType() + ';base64,' + Utilities.base64Encode(kep.getBytes()) };
 }
 
@@ -297,23 +304,32 @@ function egyezo(talalatok, cim) {
 
 // Útvonal nehéz tehergépjárművel (openrouteservice, HeiGIT; OpenStreetMap-adat).
 // A kulcs a Projektbeállítások > Szkripttulajdonságok között van ORS_KULCS néven, nem ebben a fájlban.
-// Ha a visszaút sokkal hosszabb, mint az odaút, a tervező kerül. Ilyenkor autópálya nélkül is megnézi, és a rövidebb fordulót adja.
+// Ha a szabályos út nagy kerülő, vagy nincs ilyen, a rövidebb utat keresi. A cel jelzi, hogy ehhez teherautós korlátozást kellett átlépni.
 function teherautoval(cel) {
-  const a = teherut(cel, false);
-  if (!(a.km >= 0) || Math.abs(a.fordulo - 2 * a.km) <= Math.max(5, 0.3 * a.km)) return a;
-  const b = teherut(cel, true);
-  return b.km >= 0 && b.fordulo < a.fordulo ? b : a;
+  const u = uzemHelye(), f = Math.PI / 180;
+  const legvonal = 111.2 * Math.hypot(cel.lat - u.lat, (cel.lng - u.lng) * Math.cos(u.lat * f));
+  const nelkul = { avoid_features: ['highways'] }, hgv = { vehicle_type: 'hgv', profile_params: { restrictions: TEHERAUTO } };
+  // Sorban: szabályos teherautós út; ugyanez autópálya nélkül; célforgalomként a teherautós tiltás nélkül; végül a súlykorlátok nélkül is.
+  const valtozat = [hgv, { ...hgv, ...nelkul }, { ...hgv, ...nelkul, vehicle_type: 'delivery' },
+    { ...nelkul, vehicle_type: 'delivery', profile_params: { restrictions: { height: TEHERAUTO.height } } }];
+  let jo = null, tilos = false, hiba = '';
+  for (let i = 0; i < valtozat.length; i++) {
+    const r = teherut(cel, valtozat[i]);
+    if (r.km >= 0) { if (!jo || r.fordulo * 1.25 < jo.fordulo) jo = { ...r, cel: i > 1 }; }
+    else { hiba = hiba || r.hiba; if (r.tilos) tilos = true; else if (!jo) break; }
+    if (jo && jo.fordulo <= Math.max(6, 2.7 * legvonal)) break;
+  }
+  return jo || { tilos, hiba };
 }
 
-function teherut(cel, autopalyaNelkul) {
+function teherut(cel, options) {
   const kulcs = beallitas('ORS_KULCS').trim();
   if (!kulcs) return { hiba: 'nincs ORS_KULCS' };
   try {
     const uzem = uzemHelye();
     const v = UrlFetchApp.fetch('https://api.heigit.org/openrouteservice/v2/directions/driving-hgv', {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: kulcs },
-      payload: JSON.stringify({ coordinates: [[uzem.lng, uzem.lat], [cel.lng, cel.lat], [uzem.lng, uzem.lat]], geometry: false, extra_info: ['tollways', 'waycategory'],
-        options: { ...(autopalyaNelkul ? { avoid_features: ['highways'] } : {}), vehicle_type: 'hgv', profile_params: { restrictions: TEHERAUTO } } }),
+      payload: JSON.stringify({ coordinates: [[uzem.lng, uzem.lat], [cel.lng, cel.lat], [uzem.lng, uzem.lat]], geometry: false, extra_info: ['tollways', 'waycategory'], options }),
     });
     const j = JSON.parse(v.getContentText());
     const r = j.routes && j.routes[0];
@@ -590,8 +606,8 @@ egyeb;min_fuvar_m3;7;m3;mixer törtfuvar: ennél kevesebbre is ennyi fuvardíj j
 egyeb;min_fuvar_billencs_m3;6;m3;billenős törtfuvar
 egyeb;billencs_m3;10;m3;FELTEVÉS: egy billenős autó rakománya
 egyeb;cp_szivattyu_potlek;3500;Ft/m3;CP beton szivattyúzása
-egyeb;utdij_gyorsforgalmi;157.76;Ft/km;nettó HU-GO díj 2027, J4 (4 tengely), EURO VI; évente frissítendő
-egyeb;utdij_fout;108.94;Ft/km;nettó HU-GO díj 2027, J4 (4 tengely), EURO VI; évente frissítendő
+egyeb;utdij_gyorsforgalmi;167.3;Ft/km;nettó HU-GO díj 2027, J4 (4 tengely), EURO V; évente frissítendő
+egyeb;utdij_fout;118.48;Ft/km;nettó HU-GO díj 2027, J4 (4 tengely), EURO V; évente frissítendő
 egyeb;ajanlat_ervenyes_nap;30;nap;ennyi napig érvényes az ajánlat
 egyeb;mixer_m3;7;m3;egy mixer forduló; ha a mennyiség nem osztható ezzel, törtfuvar jár
 egyeb;szivattyu_m3_ora;25;m3/óra;FELTEVÉS: szivattyú teljesítménye, nincs az árlistában
@@ -738,7 +754,7 @@ function tisztitTetel(t){const el=String(t&&t.elem);if(!Object.hasOwn(ELEM,el))t
  const sorok=(Array.isArray(t.sorok)&&t.sorok.length?t.sorok:E.m).slice(0,20).map(r=>({f:al.includes(r&&r.f)?r.f:al[0],db:sz(r&&r.db),a:sz(r&&r.a),b:sz(r&&r.b),c:sz(r&&r.c),d:sz(r&&r.d),fok:sz(r&&r.fok)}));
  return{csop,elem:el,v,sorok,kob:t.kob==null?null:sz(t.kob),kezi:E.ut?null:tisztitKezi(E.valaszt&&t.kezi?{...t.kezi,f:E.f}:t.kezi),terv:!E.valaszt&&SZIL.includes(t.terv)?t.terv:'',raah:!!t.raah}}
 function tisztit(s){s=s||{};
- return{tetelek:(Array.isArray(s.tetelek)?s.tetelek:[]).slice(0,100).map(tisztitTetel),u:Object.hasOwn(EGYS,String(s.u))?s.u:'cm',bed:Object.hasOwn(BED,String(s.bed))?s.bed:'cs',pumpa:s.pumpa=='i'?'i':'n',tav:num(s.tav),cso:csoMeter(s.cso),cim:cimTisztit(s.cim),km:num(s.km),mod:['t','b','k'].includes(s.mod)?s.mod:'k',kozel:!!s.kozel,ut:['t','x','a'].includes(s.ut)?s.ut:'',nap:String(s.nap||'').slice(0,12),ido:IDOK.includes(String(s.ido))?String(s.ido):'',helyszin:Object.fromEntries(Object.keys(HELYSZIN).map(k=>[k,['i','n','x'].includes(s.helyszin&&s.helyszin[k])?s.helyszin[k]:'']))}}
+ return{tetelek:(Array.isArray(s.tetelek)?s.tetelek:[]).slice(0,100).map(tisztitTetel),u:Object.hasOwn(EGYS,String(s.u))?s.u:'cm',bed:Object.hasOwn(BED,String(s.bed))?s.bed:'cs',pumpa:s.pumpa=='i'?'i':'n',tav:num(s.tav),cso:csoMeter(s.cso),cim:cimTisztit(s.cim),km:num(s.km),mod:['t','b','k'].includes(s.mod)?s.mod:'k',kozel:!!s.kozel,ut:['t','x','a','c'].includes(s.ut)?s.ut:'',nap:String(s.nap||'').slice(0,12),ido:IDOK.includes(String(s.ido))?String(s.ido):'',helyszin:Object.fromEntries(Object.keys(HELYSZIN).map(k=>[k,['i','n','x'].includes(s.helyszin&&s.helyszin[k])?s.helyszin[k]:'']))}}
 // Kért kezdési óra. Üres: egyeztetés szerint.
 const IDOK=['6','7','8','9','10','11','12','13','14','15','16','17'];
 const IGN={i:'igen',n:'nem',x:'nem tudom'};
@@ -754,8 +770,8 @@ const napSzoveg=n=>n.replace(/-/g,'. ')+'.';
 // Az ajánlat eddig érvényes. Az árlista egyeb/ajanlat_ervenyes_nap sora állítja, alapból 30 nap.
 const ervenyes=(ma,L)=>napSzoveg(napUtan(ma,L.egyeb.ajanlat_ervenyes_nap||30));
 // HU-GO útdíj egy fordulóra (oda-vissza), nettó Ft. ud: [gyorsforgalmi km, főút km] a teljes fordulón.
-// Alapból a 2027-es díj: J4 (4 tengely), EURO VI, településközi szakasz, infrastruktúra- és külsőköltségdíjjal, áfa nélkül.
-const utdijFt=(ud,L)=>Math.round((ud[0]*(L.egyeb.utdij_gyorsforgalmi||157.76)+ud[1]*(L.egyeb.utdij_fout||108.94))/10)*10;
+// Alapból a 2027-es díj: J4 (4 tengely), EURO V, településközi szakasz, infrastruktúra- és külsőköltségdíjjal, áfa nélkül.
+const utdijFt=(ud,L)=>Math.round((ud[0]*(L.egyeb.utdij_gyorsforgalmi||167.3)+ud[1]*(L.egyeb.utdij_fout||118.48))/10)*10;
 // ma: mai nap ÉÉÉÉ-HH-NN alakban. Csak jövőbeli, legfeljebb egy évvel későbbi, valódi nap jó.
 function napHiba(n,ma){const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(n||'');if(!m)return'Adja meg a betonozás napját.';
  const d=new Date(+m[1],m[2]-1,+m[3]);if(d.getMonth()!=m[2]-1||d.getDate()!=+m[3])return'Ilyen nap nincs a naptárban.';
@@ -876,13 +892,14 @@ function araz(R,tet,L){
    be(`Szállítás ${b?'billenős autóval':'mixerrel'}, ${o.nev} övezet, ${fuv} fuvar, ${fmt(v,1)} m³ × ${fmt(o.dij)} Ft${ut}`,v*o.dij,'Szállítás');
    if(tort){if(b)kisb=true;else kism=true;be(`Törtfuvar ${b?'billenős autóval':'mixerrel'}, ${fmt(tort,1)} m³ különbözet ${fmt(min)} m³-ig × ${fmt(o.dij)} Ft${ut}`,tort*o.dij,'Szállítás')}}
   const ud=R.ud?utdijFt(R.ud,L):0;be(`Útdíj, ${fordulo} fuvar oda-vissza × ${fmt(ud)} Ft`,fordulo*ud,'Szállítás');
-  if(!R.ud)meg.push('Az útdíj nincs az árban, az üzem egyezteti.');else if(ud)meg.push('Az útdíj számított érték a HU-GO díjtételeivel, négytengelyes, EURO VI-os autóra.');
+  if(!R.ud)meg.push('Az útdíj nincs az árban, az üzem egyezteti.');else if(ud)meg.push('Az útdíj számított érték a HU-GO díjtételeivel, négytengelyes, EURO V-ös autóra.');
   if(fajtak.size>1)meg.push('A különböző betonok külön autóban érkeznek, ezért a fuvardíj betonfajtánként jár.');
   if(kism)meg.push(`Törtfuvar: egy mixer forduló ${fmt(e.mixer_m3)} m³. Ha a mennyiség nem osztható ${fmt(e.mixer_m3)}-tel, az utolsó fordulónál is ${fmt(e.min_fuvar_m3)} m³ fuvardíja jár.`);
   if(kisb)meg.push(`Törtfuvar: billenős autóval ${fmt(e.min_fuvar_billencs_m3)} m³-nél kisebb fuvarnál is ${fmt(e.min_fuvar_billencs_m3)} m³ fuvardíja jár.`);
   if(R.mod=='k')meg.push('A távolságot a megrendelő becsülte, az üzem ellenőrzi.');
   else if(R.mod=='b')meg.push('A távolság a település központjáig számított becslés, az üzem ellenőrzi.');
   else if(R.ut=='x')meg.push('A címhez a térkép szerint nem vezet 32 tonnás teherautóval szabályosan járható út. A távolság személyautós útvonal, a megközelítést és a behajtási engedélyt az üzem egyezteti.');
+  else if(R.ut=='c')meg.push('A térkép teherautós korlátozást jelez az úton. A legrövidebb úttal, célforgalomként számoltunk, a megközelítést az üzem ellenőrzi.');
   else if(R.ut=='a')meg.push('A távolság személyautós útvonal. A súlykorlátozásokat az üzem ellenőrzi, ez módosíthatja a fuvardíjat.');
   if(R.mod=='t'&&R.ut!='x'&&R.kozel)meg.push('A térkép a házszámot nem ismeri, a távolság közelítő.')}
  const po=(n,d)=>be(`${n}, ${fmt(V,1)} m³ × ${fmt(d||0)} Ft`,V*(d||0),'Díjak és pótlékok');

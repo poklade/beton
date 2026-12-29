@@ -84,8 +84,8 @@ egyeb;min_fuvar_m3;7;m3;mixer törtfuvar: ennél kevesebbre is ennyi fuvardíj j
 egyeb;min_fuvar_billencs_m3;6;m3;billenős törtfuvar
 egyeb;billencs_m3;10;m3;FELTEVÉS: egy billenős autó rakománya
 egyeb;cp_szivattyu_potlek;3500;Ft/m3;CP beton szivattyúzása
-egyeb;utdij_gyorsforgalmi;157.76;Ft/km;nettó HU-GO díj 2027, J4 (4 tengely), EURO VI; évente frissítendő
-egyeb;utdij_fout;108.94;Ft/km;nettó HU-GO díj 2027, J4 (4 tengely), EURO VI; évente frissítendő
+egyeb;utdij_gyorsforgalmi;167.3;Ft/km;nettó HU-GO díj 2027, J4 (4 tengely), EURO V; évente frissítendő
+egyeb;utdij_fout;118.48;Ft/km;nettó HU-GO díj 2027, J4 (4 tengely), EURO V; évente frissítendő
 egyeb;ajanlat_ervenyes_nap;30;nap;ennyi napig érvényes az ajánlat
 egyeb;mixer_m3;7;m3;egy mixer forduló; ha a mennyiség nem osztható ezzel, törtfuvar jár
 egyeb;szivattyu_m3_ora;25;m3/óra;FELTEVÉS: szivattyú teljesítménye, nincs az árlistában
