@@ -945,7 +945,7 @@ const post=async o=>(await fetch(SZERVER,{method:'POST',body:JSON.stringify(o)})
 // A szerver a Google Térképpel mér. Ha nincs bekötve vagy nem felel, a beépített településtáblázat ad becslést.
 async function meres(){const c=cimTisztit(S.cim),h=cimBaj();if(h){allapot(h);return}
  const n=++keres;$('mer').disabled=true;allapot('Mérjük a távolságot…');let r=null,ok='';
- if(SZERVER)try{r=await post({muvelet:'tavolsag',cim:c});if(r.hiba){ok=r.hiba+' ';r=null}}catch{ok='A térkép most nem érhető el. '}
+ if(SZERVER)try{r=await post({muvelet:'tavolsag',cim:c});if(r.hiba){ok=r.hiba+' ';r=null}else if(!r.jo&&!String(r.hol).toLowerCase().includes(c.telep.toLowerCase())&&!String(r.hol).includes(c.irsz)){ok='A térkép ezt a címet más településen találta meg, ezért azt nem vesszük figyelembe. ';r=null}}catch{ok='A térkép most nem érhető el. '}
  if(n!=keres)return;$('mer').disabled=false;const b=tavBecsles(c);
  if(r){S.km=r.km;S.mod='t';S.kozel=!!r.kozel;S.ut=r.ut||'a';S.ud=udJo(r.ud);allapot('Talált cím: '+r.hol+'. '+(S.ut=='t'?'Teherautós útvonal, a térképen szereplő súlykorlátozásokkal és behajtási tilalmakkal. © openrouteservice.org by HeiGIT, térképadat: © OpenStreetMap közreműködői.':S.ut=='x'?'Figyelem: a térkép szerint ide 32 tonnás teherautóval nem lehet szabályosan behajtani. Ez a személyautós távolság, a megközelítést az üzem egyezteti.':'Ez személyautós útvonal, a súlykorlátozásokat az üzem ellenőrzi.'),fmt(r.km,1)+' km az üzemtől')}
  else if(b!=null){S.km=b;S.mod='b';S.ut='';S.ud=null;allapot(ok+`${c.telep} központjáig ennyi a közúti távolság. Ha pontosabban tudja, írja át lent. Az üzem ellenőrzi.`,'kb. '+fmt(b,1)+' km az üzemtől')}

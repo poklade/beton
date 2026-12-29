@@ -222,7 +222,7 @@ function tavolsag(cim) {
   if (h) return { hiba: h };
   const cache = CacheService.getScriptCache();
   const szoveg = cimSzoveg(cim);
-  const kulcs = 'tav3_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, szoveg.toLowerCase(), Utilities.Charset.UTF_8));
+  const kulcs = 'tav4_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, szoveg.toLowerCase(), Utilities.Charset.UTF_8));
   const regi = cache.get(kulcs);
   if (regi) return JSON.parse(regi);
 
@@ -231,22 +231,23 @@ function tavolsag(cim) {
   if (db >= 120) return { hiba: 'A távolságmérés most túlterhelt.' };
   cache.put('tav_db', String(db + 1), 3600);
 
-  const g = Maps.newGeocoder().setLanguage('hu').setRegion('hu').geocode(szoveg + ', Magyarország');
-  const t = g.status === 'OK' && g.results[0];
-  const orszag = t && t.address_components.some(c => c.types.indexOf('country') >= 0 && c.short_name === 'HU');
-  if (!orszag) return { hiba: 'A címet nem találjuk a térképen.' };
+  // A Google néha más település azonos nevű utcáját adja. Csak a megadott településen lévő találat jó.
+  let t = helyben(szoveg, cim), kozpont = false;
+  if (!t) { t = helyben(cim.irsz + ' ' + cim.telep, cim); kozpont = true; }
+  if (!t) return { hiba: 'A címet nem találjuk a térképen.' };
   const p = t.geometry.location;
   // Előbb teherautóval próbáljuk. Ha arra nincs út vagy nincs kulcs, a Google személyautós útvonala marad.
-  const jel = { hol: t.formatted_address, kozel: !!t.partial_match || !t.address_components.some(c => c.types.indexOf('street_number') >= 0) };
+  const jel = { hol: t.formatted_address + (kozpont ? ' (a település központja, mert az utcát a térkép nem találja)' : ''), kozel: kozpont || !!t.partial_match || !t.address_components.some(c => c.types.indexOf('street_number') >= 0) };
   const teher = teherautoval(p);
   if (teher.km >= 0) {
-    const kesz = { km: teher.km, ud: teher.ud, ut: 't', hol: jel.hol, kozel: jel.kozel };
+    const kesz = { jo: true, km: teher.km, ud: teher.ud, ut: 't', hol: jel.hol, kozel: jel.kozel };
     cache.put(kulcs, JSON.stringify(kesz), 21600);
     return kesz;
   }
   const u = Maps.newDirectionFinder().setOrigin(UZEM_CIM).setDestination(p.lat, p.lng).setMode(Maps.DirectionFinder.Mode.DRIVING).getDirections();
   if (!u.routes || !u.routes.length) return { hiba: 'Ide nem találtunk útvonalat.' };
   const ki = {
+    jo: true,
     km: Math.round(u.routes[0].legs[0].distance.value / 100) / 10,
     ut: teher.tilos ? 'x' : 'a', // x: teherautóval nem járható, a: a teherautós tervező nem felelt
     hol: jel.hol,
@@ -254,6 +255,18 @@ function tavolsag(cim) {
   };
   cache.put(kulcs, JSON.stringify(ki), teher.tilos ? 21600 : 300);
   return ki;
+}
+
+// Az első magyarországi találat, amelynek irányítószáma vagy települése egyezik a megadottal.
+function helyben(szoveg, cim) {
+  const g = Maps.newGeocoder().setLanguage('hu').setRegion('hu').geocode(szoveg + ', Magyarország');
+  if (g.status !== 'OK') return null;
+  const sima = x => String(x).trim().toLowerCase();
+  return g.results.filter(r => {
+    const van = (tipus, jo) => r.address_components.some(c => tipus.some(x => c.types.indexOf(x) >= 0) && jo(c));
+    return van(['country'], c => c.short_name === 'HU') &&
+      (van(['postal_code'], c => c.long_name === cim.irsz) || van(['locality', 'postal_town', 'sublocality', 'neighborhood'], c => sima(c.long_name) === sima(cim.telep)));
+  })[0] || null;
 }
 
 // Útvonal nehéz tehergépjárművel (openrouteservice, HeiGIT; OpenStreetMap-adat).
