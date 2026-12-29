@@ -84,6 +84,7 @@ egyeb;min_fuvar_m3;7;m3;mixer törtfuvar: ennél kevesebbre is ennyi fuvardíj j
 egyeb;min_fuvar_billencs_m3;6;m3;billenős törtfuvar
 egyeb;billencs_m3;10;m3;FELTEVÉS: egy billenős autó rakománya
 egyeb;cp_szivattyu_potlek;3500;Ft/m3;CP beton szivattyúzása
+egyeb;ajanlat_ervenyes_nap;30;nap;ennyi napig érvényes az ajánlat
 egyeb;mixer_m3;7;m3;egy mixer forduló; ha a mennyiség nem osztható ezzel, törtfuvar jár
 egyeb;szivattyu_m3_ora;25;m3/óra;FELTEVÉS: szivattyú teljesítménye, nincs az árlistában
 egyeb;szivattyu_kiallas_helyi;2;óra;20 km-en belül
